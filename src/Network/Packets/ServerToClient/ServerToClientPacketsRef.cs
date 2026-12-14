@@ -22779,7 +22779,7 @@ public readonly ref struct ItemCraftingPreviewExtendedRef
     }
 
     /// <summary>
-    /// Gets or sets the success rate in percent of each run, including the crafting bonus of the character.
+    /// Gets or sets the lowest success rate in percent of the runs, including the crafting bonus of the character.
     /// </summary>
     public byte SuccessRate
     {

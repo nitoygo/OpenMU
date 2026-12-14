@@ -4876,7 +4876,7 @@ public static class ConnectionExtensions
     /// </summary>
     /// <param name="connection">The connection.</param>
     /// <param name="mixType">The number of the crafting which matches the items, which is also sent by the client to execute it. 0, if the items don't match any crafting, or if its number is above 255 (see MixNumber).</param>
-    /// <param name="successRate">The success rate in percent of each run, including the crafting bonus of the character.</param>
+    /// <param name="successRate">The lowest success rate in percent of the runs, including the crafting bonus of the character.</param>
     /// <param name="price">The price in zen of all runs, without the tax of the chaos machine.</param>
     /// <param name="mixNumber">The 16-bit number of the crafting which matches the items. 0, if the items don't match any crafting.</param>
     /// <param name="runCount">How many times the crafting can be executed with the items. The price is the one of all runs. 0, if the items don't match any crafting.</param>

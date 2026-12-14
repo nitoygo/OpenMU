@@ -8924,7 +8924,7 @@
           <Index>4</Index>
           <Type>Byte</Type>
           <Name>SuccessRate</Name>
-          <Description>The success rate in percent of each run, including the crafting bonus of the character.</Description>
+          <Description>The lowest success rate in percent of the runs, including the crafting bonus of the character.</Description>
         </Field>
         <Field>
           <Index>8</Index>

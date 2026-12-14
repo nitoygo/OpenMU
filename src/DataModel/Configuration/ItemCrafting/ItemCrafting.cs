@@ -37,7 +37,9 @@ public partial class ItemCrafting
     /// </summary>
     /// <remarks>
     /// Only clients which send a run count can execute more than one run.
-    /// The <see cref="SimpleCraftingSettings"/> support more than one run, when they don't modify referenced items.
+    /// More than one run also needs the plain simple crafting handler (no <see cref="ItemCraftingHandlerClassName"/>),
+    /// <see cref="SimpleCraftingSettings"/> whose results don't modify referenced items and aren't one randomly selected
+    /// out of more than one, and every required item to disappear on success and on failure. Otherwise, the crafting runs once.
     /// </remarks>
     public byte MaximumRunCount { get; set; } = 1;
 
