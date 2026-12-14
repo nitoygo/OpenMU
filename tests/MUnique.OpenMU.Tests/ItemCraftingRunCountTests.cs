@@ -270,6 +270,21 @@ public class ItemCraftingRunCountTests
             .Verify(p => p.ShowCraftingPreviewAsync(crafting, 100, Price, 1), Times.Once);
     }
 
+    /// <summary>
+    /// Tests that a successful mix whose result was dropped, because it didn't fit, is reported as a success.
+    /// </summary>
+    [Test]
+    public async ValueTask DroppedResultIsReportedAsSuccessAsync()
+    {
+        var (player, crafting, resultDefinition) = await PrepareAsync(maximumRunCount: 1, ingredientCount: 1).ConfigureAwait(false);
+        resultDefinition.Width = 2;
+        resultDefinition.Height = 5;
+
+        var (result, _) = await new SimpleItemCraftingHandler(crafting.SimpleCraftingSettings!).DoMixAsync(player, 0).ConfigureAwait(false);
+
+        Assert.That(result, Is.EqualTo(CraftingResult.Success));
+    }
+
     private static int FindSeedOfOneSuccessInTwoRolls()
     {
         for (var seed = 0; ; seed++)

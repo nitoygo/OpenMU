@@ -73,12 +73,8 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
         }
 
         player.Logger.LogInformation("Crafting succeeded in {successfulRuns} of {runCount} runs with success chance: {successRate} %", successfulRuns.Count, runCount, successRate);
-        if (item is null)
-        {
-            player.Logger.LogInformation("Crafting handler failed to mix the items.");
-            return (CraftingResult.Failed, null);
-        }
 
+        // Without an item, e.g. when the results were dropped because they didn't fit, the mix still succeeded.
         player.Logger.LogInformation("Crafted item: {item}", item);
         return (CraftingResult.Success, item);
     }
