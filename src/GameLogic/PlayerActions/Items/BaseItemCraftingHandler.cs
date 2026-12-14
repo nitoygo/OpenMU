@@ -152,15 +152,16 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
     }
 
     /// <summary>
-    /// Tries to get the required items of all runs and the success rate of each run.
+    /// Tries to get the required items of all runs, and the success rate by the items if there is one run.
     /// </summary>
     /// <remarks>
-    /// A handler which supports more than one run overrides this method.
+    /// A handler which supports more than one run overrides this method. The rate of each run of more than one run comes
+    /// from <see cref="GetSuccessRateOfRun"/>.
     /// </remarks>
     /// <param name="player">The player.</param>
     /// <param name="runCount">The number of runs.</param>
     /// <param name="items">The required items of all runs.</param>
-    /// <param name="successRateByItems">The success rate of each run by the items.</param>
+    /// <param name="successRateByItems">The success rate by the items of one run; the default of <see cref="GetSuccessRateOfRun"/> for more runs.</param>
     /// <returns><c>null</c>, if the required items could be get; Otherwise, the corresponding error is returned.</returns>
     protected virtual CraftingResult? TryGetRequiredItems(Player player, byte runCount, out IList<CraftingRequiredItemLink> items, out byte successRateByItems)
     {
@@ -179,6 +180,8 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
     /// </summary>
     /// <remarks>
     /// A handler which supports more than one run overrides this method, so that each run is rolled with its own rate.
+    /// A derived handler which enables more than one run must override it, if its <see cref="TryGetRequiredItems(Player, out IList{CraftingRequiredItemLink}, out byte)"/>
+    /// adds own rate logic; otherwise its runs get the rate of the base handler.
     /// </remarks>
     /// <param name="itemsOfRun">The required items of the run.</param>
     /// <param name="successRateOfAllRuns">The success rate which <see cref="TryGetRequiredItems(Player, byte, out IList{CraftingRequiredItemLink}, out byte)"/> returned for all runs.</param>

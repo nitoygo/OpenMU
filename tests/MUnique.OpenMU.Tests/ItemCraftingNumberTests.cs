@@ -111,15 +111,16 @@ public class ItemCraftingNumberTests
     }
 
     /// <summary>
-    /// A crafting which succeeds without any items.
-    /// </summary>
-    /// <summary>
     /// A writer whose buffers are filled with 0xFF, like ones which held an earlier packet.
     /// </summary>
     private sealed class DirtyBufferWriter : PipeWriter
     {
         private readonly PipeWriter _inner;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="DirtyBufferWriter"/> class.
+        /// </summary>
+        /// <param name="inner">The writer which gets the written bytes.</param>
         public DirtyBufferWriter(PipeWriter inner)
         {
             this._inner = inner;
@@ -149,6 +150,9 @@ public class ItemCraftingNumberTests
         public override ValueTask<FlushResult> FlushAsync(CancellationToken cancellationToken = default) => this._inner.FlushAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// A crafting which succeeds without any items.
+    /// </summary>
     private sealed class SucceedingCraftingHandler : IItemCraftingHandler
     {
         /// <inheritdoc />
