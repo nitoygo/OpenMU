@@ -36,7 +36,7 @@ public class ItemCraftAction
 
         if (!this.ResultItemsFit(player, crafting, runCount))
         {
-            // Like the run count check, before anything is paid or consumed. A handler drops a result which still
+            // Before anything is paid or consumed. A handler drops a result which still
             // doesn't fit, e.g. one next to an item which stays in the dialog (SimpleItemCraftingHandler).
             await player.InvokeViewPlugInAsync<IShowItemCraftingResultPlugIn>(p => p.ShowResultAsync(CraftingResult.TooManyItems, null)).ConfigureAwait(false);
             return;
@@ -70,23 +70,6 @@ public class ItemCraftAction
         }
 
         await this.ShowCraftingPreviewAsync(player).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Checks if the crafting can be executed the specified number of times, and if its resulting items
-    /// would fit into the crafting dialog, and shows the result.
-    /// </summary>
-    /// <param name="player">The player.</param>
-    /// <param name="craftingNumber">The <see cref="ItemCrafting.Number"/> which the client sent.</param>
-    /// <param name="runCount">The number of runs.</param>
-    public async ValueTask CheckRunCountAsync(Player player, short craftingNumber, byte runCount)
-    {
-        var crafting = this.FindCrafting(player, player.OpenedNpc?.Definition, craftingNumber);
-        var isPossible = crafting is not null
-                         && runCount >= 1
-                         && runCount <= GetMaximumRunCount(crafting)
-                         && this.ResultItemsFit(player, crafting, runCount);
-        await player.InvokeViewPlugInAsync<IShowCraftingRunCountCheckResultPlugIn>(p => p.ShowRunCountCheckResultAsync(isPossible)).ConfigureAwait(false);
     }
 
     /// <summary>

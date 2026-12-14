@@ -70,7 +70,6 @@
   * [C1 86 - ChaosMachineMixRequest (by client)](C1-86-ChaosMachineMixRequest_by-client.md)
   * [C1 86 - ChaosMachineMixRequestExtended (by client)](C1-86-ChaosMachineMixRequestExtended_by-client.md)
   * [C1 87 - CraftingDialogCloseRequest (by client)](C1-87-CraftingDialogCloseRequest_by-client.md)
-  * [C1 88 - CraftingRunCountCheckRequest (by client)](C1-88-CraftingRunCountCheckRequest_by-client.md)
   * [C1 8E 02 - WarpCommandRequest (by client)](C1-8E-02-WarpCommandRequest_by-client.md)
   * [C1 90 - DevilSquareEnterRequest (by client)](C1-90-DevilSquareEnterRequest_by-client.md)
   * [C1 91 - MiniGameOpeningStateRequest (by client)](C1-91-MiniGameOpeningStateRequest_by-client.md)

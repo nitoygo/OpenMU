@@ -15,8 +15,6 @@ using MUnique.OpenMU.GameLogic.PlayerActions;
 using MUnique.OpenMU.GameLogic.PlayerActions.Items;
 using MUnique.OpenMU.GameLogic.Views.NPC;
 using MUnique.OpenMU.GameServer.MessageHandler.Items;
-using MUnique.OpenMU.GameServer.RemoteView.NPC;
-using MUnique.OpenMU.Network.Packets.ServerToClient;
 
 /// <summary>
 /// Tests for craftings which are executed more than once at a time.
@@ -251,44 +249,6 @@ public class ItemCraftingRunCountTests
         await new ItemCraftAction().MixItemsAsync(player, CraftingNumber, 0).ConfigureAwait(false);
 
         Assert.That(player.TemporaryStorage!.Items.Select(i => i.Definition), Is.EqualTo(Enumerable.Repeat(resultDefinition, 3)));
-    }
-
-    /// <summary>
-    /// Tests that the run count check accepts a run count up to the maximum when the results fit,
-    /// and refuses it otherwise.
-    /// </summary>
-    /// <param name="runCount">The requested run count.</param>
-    /// <param name="resultSize">The width and height of the result item; the chaos machine dialog has 8 x 4 slots.</param>
-    /// <param name="expected">The expected answer.</param>
-    [TestCase((byte)2, (byte)1, true)]
-    [TestCase((byte)3, (byte)1, true)]
-    [TestCase((byte)4, (byte)1, false)]
-    [TestCase((byte)0, (byte)1, false)]
-    [TestCase((byte)2, (byte)4, true)]
-    [TestCase((byte)3, (byte)4, false)]
-    public async ValueTask RunCountCheckAsync(byte runCount, byte resultSize, bool expected)
-    {
-        var (player, _, resultDefinition) = await PrepareAsync(maximumRunCount: 3, ingredientCount: 1).ConfigureAwait(false);
-        resultDefinition.Width = resultSize;
-        resultDefinition.Height = resultSize;
-
-        await new CraftingRunCountCheckHandlerPlugIn().HandlePacketAsync(player, new byte[] { 0xC1, 0x06, 0x88, runCount, 0x2C, 0x01 }).ConfigureAwait(false);
-
-        Mock.Get(player.ViewPlugIns.GetPlugIn<IShowCraftingRunCountCheckResultPlugIn>()!)
-            .Verify(p => p.ShowRunCountCheckResultAsync(expected), Times.Once);
-    }
-
-    /// <summary>
-    /// Tests the packet of the run count check result.
-    /// </summary>
-    [Test]
-    public async ValueTask RunCountCheckResultPacketAsync()
-    {
-        var (player, output) = PlayerTestHelper.CreateRemotePlayer();
-
-        await new ShowCraftingRunCountCheckResultPlugIn(player).ShowRunCountCheckResultAsync(true).ConfigureAwait(false);
-
-        Assert.That(output.ToArray(), Is.EqualTo(new byte[] { 0xC1, 0x04, 0x88, 0x01 }));
     }
 
     private static int FindSeedOfOneSuccessInTwoRolls()

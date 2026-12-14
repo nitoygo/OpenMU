@@ -4160,36 +4160,6 @@ public static class ConnectionExtensions
     }
 
     /// <summary>
-    /// Sends a <see cref="CraftingRunCountCheckRequest" /> to this connection.
-    /// </summary>
-    /// <param name="connection">The connection.</param>
-    /// <param name="runCount">How many times the crafting should be executed.</param>
-    /// <param name="mixNumber">The number of the crafting.</param>
-    /// <remarks>
-    /// Is sent by the client when: The player wants to execute a crafting more than once at the chaos machine.
-    /// Causes reaction on server side: The server checks if the crafting can be executed this many times, and if the resulting items would fit. It answers with a CraftingRunCountCheckResult.
-    /// </remarks>
-    public static async ValueTask SendCraftingRunCountCheckRequestAsync(this IConnection? connection, byte @runCount, ushort @mixNumber)
-    {
-        if (connection is null)
-        {
-            return;
-        }
-
-        int WritePacket()
-        {
-            var length = CraftingRunCountCheckRequestRef.Length;
-            var packet = new CraftingRunCountCheckRequestRef(connection.Output.GetSpan(length)[..length]);
-            packet.RunCount = @runCount;
-            packet.MixNumber = @mixNumber;
-
-            return packet.Header.Length;
-        }
-
-        await connection.SendAsync(WritePacket).ConfigureAwait(false);
-    }
-
-    /// <summary>
     /// Sends a <see cref="FriendListRequest" /> to this connection.
     /// </summary>
     /// <param name="connection">The connection.</param>

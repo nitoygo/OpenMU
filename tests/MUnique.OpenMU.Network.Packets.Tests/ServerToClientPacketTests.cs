@@ -4983,24 +4983,6 @@ public class PacketStructureTests
     }
 
     /// <summary>
-    /// Tests the packet size calculation for CraftingRunCountCheckResult.
-    /// </summary>
-    [Test]
-    public void CraftingRunCountCheckResult_PacketSizeValidation()
-    {
-        // Fixed-length packet validation
-        const int expectedLength = 4;
-        var actualLength = CraftingRunCountCheckResultRef.Length;
-        
-        Assert.That(actualLength, Is.EqualTo(expectedLength), 
-            "Packet length mismatch: declared length does not match calculated size");
-        
-        // Validate field 'IsPossible' boundary
-        Assert.That(3 + 1, Is.LessThanOrEqualTo(expectedLength), 
-            "Field 'IsPossible' exceeds packet boundary");
-    }
-
-    /// <summary>
     /// Tests the packet size calculation for LegacyQuestStateList.
     /// </summary>
     [Test]

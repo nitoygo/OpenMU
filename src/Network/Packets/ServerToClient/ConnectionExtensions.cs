@@ -4908,34 +4908,6 @@ public static class ConnectionExtensions
     }
 
     /// <summary>
-    /// Sends a <see cref="CraftingRunCountCheckResult" /> to this connection.
-    /// </summary>
-    /// <param name="connection">The connection.</param>
-    /// <param name="isPossible">True (1), if the crafting can be executed this many times and the resulting items would fit; Otherwise, false (0).</param>
-    /// <remarks>
-    /// Is sent by the server when: After the client sent a CraftingRunCountCheckRequest. It has the same code as the ItemCraftingPreviewExtended, but a different length.
-    /// Causes reaction on client side: If the crafting can be executed this many times, the client asks the player to confirm it, and then sends the ChaosMachineMixRequestExtended with the run count.
-    /// </remarks>
-    public static async ValueTask SendCraftingRunCountCheckResultAsync(this IConnection? connection, bool @isPossible)
-    {
-        if (connection is null)
-        {
-            return;
-        }
-
-        int WritePacket()
-        {
-            var length = CraftingRunCountCheckResultRef.Length;
-            var packet = new CraftingRunCountCheckResultRef(connection.Output.GetSpan(length)[..length]);
-            packet.IsPossible = @isPossible;
-
-            return packet.Header.Length;
-        }
-
-        await connection.SendAsync(WritePacket).ConfigureAwait(false);
-    }
-
-    /// <summary>
     /// Sends a <see cref="LegacyQuestStateDialog" /> to this connection.
     /// </summary>
     /// <param name="connection">The connection.</param>

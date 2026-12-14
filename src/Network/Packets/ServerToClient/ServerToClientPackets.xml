@@ -8948,23 +8948,6 @@
     </Packet>
     <Packet>
       <HeaderType>C1Header</HeaderType>
-      <Code>88</Code>
-      <Name>CraftingRunCountCheckResult</Name>
-      <Length>4</Length>
-      <Direction>ServerToClient</Direction>
-      <SentWhen>After the client sent a CraftingRunCountCheckRequest. It has the same code as the ItemCraftingPreviewExtended, but a different length.</SentWhen>
-      <CausedReaction>If the crafting can be executed this many times, the client asks the player to confirm it, and then sends the ChaosMachineMixRequestExtended with the run count.</CausedReaction>
-      <Fields>
-        <Field>
-          <Index>3</Index>
-          <Type>Boolean</Type>
-          <Name>IsPossible</Name>
-          <Description>True (1), if the crafting can be executed this many times and the resulting items would fit; Otherwise, false (0).</Description>
-        </Field>
-      </Fields>
-    </Packet>
-    <Packet>
-      <HeaderType>C1Header</HeaderType>
       <Code>A0</Code>
       <Name>LegacyQuestStateList</Name>
       <Direction>ServerToClient</Direction>
