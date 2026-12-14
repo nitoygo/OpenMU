@@ -25,6 +25,7 @@ public static class ItemExtensions
 
     private static readonly IDictionary<AttributeDefinition, AttributeDefinition> RequirementAttributeMapping = new Dictionary<AttributeDefinition, AttributeDefinition>
     {
+        { Stats.Level, Stats.TotalLevel },
         { Stats.TotalStrengthRequirementValue, Stats.TotalStrength },
         { Stats.TotalAgilityRequirementValue, Stats.TotalAgility },
         { Stats.TotalEnergyRequirementValue, Stats.TotalEnergy },
@@ -382,7 +383,7 @@ public static class ItemExtensions
     /// <remarks>
     /// The stat requirements of an item which can be worn grow with its drop level, its item level and its option, by the
     /// requirement formulas of its item stat profile (see <see cref="ResolvedItemStatProfile"/>); the level requirement
-    /// grows by the profile's level growth.
+    /// grows by the profile's level growth and is held against <see cref="Stats.TotalLevel"/>, the level plus the master level.
     /// </remarks>
     public static (AttributeDefinition Attr, int Value) GetRequirement(this Item item, AttributeRequirement requirement, GameConfiguration gameConfiguration)
     {
@@ -521,14 +522,14 @@ public static class ItemExtensions
             ? 0
             : requirement.MinimumValue;
 
-        if (requirement.Attribute == Stats.Level)
-        {
-            return (requirement.Attribute, item.CalculateLevelRequirement(minimumValue, gameConfiguration, ref profile));
-        }
-
         if (!RequirementAttributeMapping.TryGetValue(requirement.Attribute, out var totalAttribute))
         {
             return (requirement.Attribute, minimumValue);
+        }
+
+        if (requirement.Attribute == Stats.Level)
+        {
+            return (totalAttribute, item.CalculateLevelRequirement(minimumValue, gameConfiguration, ref profile));
         }
 
         if (!item.IsWearable())

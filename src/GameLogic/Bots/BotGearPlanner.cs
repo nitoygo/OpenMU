@@ -293,7 +293,7 @@ internal static class BotGearPlanner
         var result = new Dictionary<AttributeDefinition, long>();
         foreach (var (attribute, value) in item.GetRequirements(configuration))
         {
-            if (attribute == Stats.Level)
+            if (attribute == Stats.TotalLevel)
             {
                 levelRequirement = Math.Max(levelRequirement, value);
                 continue;
