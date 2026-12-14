@@ -252,6 +252,31 @@ public class ItemCraftingRunCountTests
     }
 
     /// <summary>
+    /// Tests that each run gets the success rate of its own items, capped per run, instead of the average rate of all runs.
+    /// The run with the lucky item is capped at 60 %, the other one keeps the base rate of 20 %; the price is the one of both rates.
+    /// </summary>
+    [Test]
+    public async ValueTask EachRunGetsTheRateOfItsOwnItemsAsync()
+    {
+        var (player, crafting, _) = await PrepareAsync(maximumRunCount: 2, ingredientCount: 2).ConfigureAwait(false);
+        var settings = crafting.SimpleCraftingSettings!;
+        settings.SuccessPercent = 20;
+        settings.SuccessPercentageAdditionForLuck = 50;
+        settings.MaximumSuccessPercent = 60;
+        settings.MoneyPerFinalSuccessPercentage = 10;
+        player.TemporaryStorage!.Items.First().ItemOptions.Add(new ItemOptionLink { ItemOption = new IncreasableItemOption { OptionType = ItemOptionTypes.Luck } });
+
+        var (error, _, successRate, price) = new SimpleItemCraftingHandler(settings).GetRequiredItemsAndPrice(player, 2);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(error, Is.Null);
+            Assert.That(successRate, Is.EqualTo(20), "the preview shows the lowest rate of the runs");
+            Assert.That(price, Is.EqualTo((Price + (10 * 60)) + (Price + (10 * 20))));
+        });
+    }
+
+    /// <summary>
     /// Tests that the preview prefers one run, when the items match one run of a crafting with
     /// <see cref="SimpleCraftingSettings.MultipleAllowed"/>, which takes any number of referenced items.
     /// </summary>

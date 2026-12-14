@@ -46,6 +46,12 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
     }
 
     /// <inheritdoc />
+    protected override byte GetSuccessRateOfRun(IList<CraftingRequiredItemLink> itemsOfRun, byte successRateOfAllRuns)
+    {
+        return this.CalculateSuccessRate(itemsOfRun);
+    }
+
+    /// <inheritdoc />
     protected override int GetPrice(byte successRate, IList<CraftingRequiredItemLink> requiredItems)
     {
         return this._settings.Money + (this._settings.MoneyPerFinalSuccessPercentage * successRate);
@@ -242,6 +248,20 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
         player.Logger.LogError("Crafted item {Item} of player {Player} is lost: it doesn't fit into the crafting dialog and can't be dropped.", resultItem, player);
     }
 
+    /// <summary>
+    /// Gets the share of the price of an item which belongs to the linked pieces, e.g. to one run of a crafting.
+    /// </summary>
+    /// <param name="link">The link of the item.</param>
+    /// <param name="item">The item.</param>
+    /// <param name="price">The price of all pieces of the item.</param>
+    /// <returns>The price of the linked pieces.</returns>
+    private static long GetShareOfPrice(CraftingRequiredItemLink link, Item item, long price)
+    {
+        var allPieces = CraftingRequiredItemLink.GetAllPieces(item);
+        var pieces = link.GetPieces(item);
+        return pieces == allPieces || allPieces == 0 ? price : price * pieces / allPieces;
+    }
+
     private bool GetsSockets(Item resultItem)
     {
         return this._settings.ResultItemSocketCountTable is not null && resultItem.Definition is { MaximumSockets: > 0 };
@@ -326,19 +346,16 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
 
     /// <summary>
     /// Tries to get the required items of all runs. The amounts of the required items are multiplied by the
-    /// number of runs, and the success rate is the one of each run.
+    /// number of runs. The success rate of each run comes from <see cref="GetSuccessRateOfRun"/>.
     /// </summary>
     /// <param name="player">The player.</param>
     /// <param name="runCount">The number of runs.</param>
     /// <param name="items">The required items of all runs.</param>
-    /// <param name="successRateByItems">The success rate of each run by the items.</param>
+    /// <param name="successRateByItems">The success rate by the items, if there is one run; otherwise, 0.</param>
     /// <returns><c>null</c>, if the required items could be get; Otherwise, the corresponding error is returned.</returns>
     private CraftingResult? TryGetRequiredItemsOfRuns(Player player, byte runCount, out IList<CraftingRequiredItemLink> items, out byte successRateByItems)
     {
         successRateByItems = 0;
-        int rate = this._settings.SuccessPercent;
-        int addedRateByFixedPercentage = 0;
-        long totalCraftingPrice = 0;
         items = new List<CraftingRequiredItemLink>(this._settings.RequiredItems.Count);
         var storage = player.TemporaryStorage?.Items.ToList() ?? new List<Item>();
         foreach (var requiredItem in this._settings.RequiredItems.OrderByDescending(i => i.MinimumAmount))
@@ -357,32 +374,64 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
                 return CraftingResult.TooManyItems;
             }
 
+            foundItems.ForEach(i => storage.Remove(i));
+            items.Add(new CraftingRequiredItemLink(foundItems, requiredItem));
+        }
+
+        // The list of unprocessed items must be empty now; otherwise, something is wrong.
+        if (storage.Any())
+        {
+            return CraftingResult.IncorrectMixItems;
+        }
+
+        if (runCount == 1)
+        {
+            successRateByItems = this.CalculateSuccessRate(items);
+        }
+
+        return default;
+    }
+
+    /// <summary>
+    /// Gets the success rate of one run by its own items, capped by the <see cref="SimpleCraftingSettings.MaximumSuccessPercent"/>.
+    /// </summary>
+    /// <param name="itemsOfRun">The required items of the run.</param>
+    /// <returns>The success rate of the run.</returns>
+    private byte CalculateSuccessRate(IList<CraftingRequiredItemLink> itemsOfRun)
+    {
+        int rate = this._settings.SuccessPercent;
+        int addedRateByFixedPercentage = 0;
+        long totalCraftingPrice = 0;
+        foreach (var link in itemsOfRun)
+        {
+            var requiredItem = link.ItemRequirement;
+            var itemCount = link.PieceCount;
             if (this._settings.NpcPriceDivisor > 0)
             {
                 // An item which adds a fixed percentage per piece, like the Talisman of Luck, adds it on top
                 // of the rate which is based on the price of the other items.
                 if (requiredItem.AddPercentage > 0)
                 {
-                    addedRateByFixedPercentage += (int)(requiredItem.AddPercentage * (itemCount - (requiredItem.MinimumAmount * runCount)) / runCount);
+                    addedRateByFixedPercentage += requiredItem.AddPercentage * (itemCount - requiredItem.MinimumAmount);
                 }
                 else
                 {
-                    totalCraftingPrice += foundItems.Sum(this._priceCalculator.CalculateFinalOldBuyingPrice);
+                    totalCraftingPrice += link.Items.Sum(item => GetShareOfPrice(link, item, this._priceCalculator.CalculateFinalOldBuyingPrice(item)));
                 }
             }
             else
             {
-                rate += (byte)(requiredItem.AddPercentage * (itemCount - (requiredItem.MinimumAmount * runCount)) / runCount);
+                rate += (byte)(requiredItem.AddPercentage * (itemCount - requiredItem.MinimumAmount));
                 if (requiredItem.NpcPriceDivisor > 0)
                 {
                     // Clamp before casting: high-value items would otherwise overflow the byte and wrap around to a low rate.
-                    var totalBuyingPrice = foundItems.Sum(this._priceCalculator.CalculateFinalBuyingPrice) / runCount;
+                    var totalBuyingPrice = link.Items.Sum(item => GetShareOfPrice(link, item, this._priceCalculator.CalculateFinalBuyingPrice(item)));
                     rate += (byte)Math.Min(byte.MaxValue, totalBuyingPrice / requiredItem.NpcPriceDivisor);
                 }
 
                 var addedRateByItems = 0;
                 var hasAddedRateByItems = false;
-                foreach (var item in foundItems)
+                foreach (var item in link.Items)
                 {
                     if (this._settings.SuccessPercentageAdditionForLuck != default
                         && item.ItemOptions.Any(o => o.ItemOption?.OptionType == ItemOptionTypes.Luck))
@@ -421,25 +470,16 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
 
                 if (hasAddedRateByItems)
                 {
-                    rate = (byte)(rate + (addedRateByItems / runCount));
+                    rate = (byte)(rate + addedRateByItems);
                 }
             }
-
-            foundItems.ForEach(i => storage.Remove(i));
-            items.Add(new CraftingRequiredItemLink(foundItems, requiredItem));
-        }
-
-        // The list of unprocessed items must be empty now; otherwise, something is wrong.
-        if (storage.Any())
-        {
-            return CraftingResult.IncorrectMixItems;
         }
 
         if (totalCraftingPrice > 0)
         {
             // The rate is a byte; an expensive item (e.g. an excellent weapon with options) can be worth more
             // than 255 times the divisor, which wrapped the rate around to a small value instead of capping it.
-            rate = (byte)Math.Min(byte.MaxValue, totalCraftingPrice / runCount / this._settings.NpcPriceDivisor);
+            rate = (byte)Math.Min(byte.MaxValue, totalCraftingPrice / this._settings.NpcPriceDivisor);
         }
 
         rate += addedRateByFixedPercentage;
@@ -448,8 +488,6 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
             rate = Math.Min(this._settings.MaximumSuccessPercent, rate);
         }
 
-        successRateByItems = (byte)Math.Min(100, rate);
-
-        return default;
+        return (byte)Math.Min(100, rate);
     }
 }
