@@ -159,7 +159,7 @@ public class BotSkillProgressionPlugIn : ICharacterLevelUpPlugIn
             player.GameContext.Configuration,
             characterClass,
             character.Name,
-            player.Level,
+            (int)(player.Attributes?[player.GameContext.Configuration.GetLevelRequirementAttribute()] ?? player.Level),
             equippedItems,
             BotProgression.GetTotalPoints(points, characterClass, InvestedOf));
 
