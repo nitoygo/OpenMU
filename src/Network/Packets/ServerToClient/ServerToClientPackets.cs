@@ -24064,7 +24064,7 @@ public readonly struct ItemCraftingPreviewExtended
     /// <summary>
     /// Gets the initial length of this data packet. When the size is dynamic, this value may be bigger than actually needed.
     /// </summary>
-    public static int Length => 12;
+    public static int Length => 15;
 
     /// <summary>
     /// Gets the header of this packet.
@@ -24090,12 +24090,12 @@ public readonly struct ItemCraftingPreviewExtended
     }
 
     /// <summary>
-    /// Gets or sets how many times the crafting can be executed with the items. The price is the one of all runs. 0, if the items don't match any crafting.
+    /// Gets or sets the price in zen of all runs, without the tax of the chaos machine.
     /// </summary>
-    public byte RunCount
+    public uint Price
     {
-        get => this._data.Span[5];
-        set => this._data.Span[5] = value;
+        get => ReadUInt32LittleEndian(this._data.Span[8..]);
+        set => WriteUInt32LittleEndian(this._data.Span[8..], value);
     }
 
     /// <summary>
@@ -24103,17 +24103,17 @@ public readonly struct ItemCraftingPreviewExtended
     /// </summary>
     public ushort MixNumber
     {
-        get => ReadUInt16LittleEndian(this._data.Span[6..]);
-        set => WriteUInt16LittleEndian(this._data.Span[6..], value);
+        get => ReadUInt16LittleEndian(this._data.Span[12..]);
+        set => WriteUInt16LittleEndian(this._data.Span[12..], value);
     }
 
     /// <summary>
-    /// Gets or sets the price in zen of all runs, without the tax of the chaos machine.
+    /// Gets or sets how many times the crafting can be executed with the items. The price is the one of all runs. 0, if the items don't match any crafting.
     /// </summary>
-    public uint Price
+    public byte RunCount
     {
-        get => ReadUInt32LittleEndian(this._data.Span[8..]);
-        set => WriteUInt32LittleEndian(this._data.Span[8..], value);
+        get => this._data.Span[14];
+        set => this._data.Span[14] = value;
     }
 
     /// <summary>
