@@ -220,11 +220,16 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
     /// Drops a result item which doesn't fit into the crafting dialog next to the player, so that it isn't lost
     /// after the price was paid and the required items were consumed.
     /// </summary>
+    /// <remarks>
+    /// The crafting action refuses a mix whose results don't fit after the items of the dialog are consumed
+    /// (ItemCraftAction.ResultItemsFit), so this is the last resort when an item stays in the dialog. An item which
+    /// can't be dropped, or is bound to the character, isn't dropped.
+    /// </remarks>
     /// <param name="player">The player.</param>
     /// <param name="resultItem">The result item.</param>
     private static async ValueTask DropResultItemAsync(Player player, Item resultItem)
     {
-        if (player.CurrentMap is { } currentMap)
+        if (resultItem.Definition is { IsDroppable: true, IsBoundToCharacter: false } && player.CurrentMap is { } currentMap)
         {
             player.Logger.LogWarning("Crafted item {Item} doesn't fit into the crafting dialog, so it's dropped.", resultItem);
             var (droppedItem, wasPersisted) = player.ReleaseItemForDrop(resultItem);
@@ -232,9 +237,9 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
             return;
         }
 
-        // Not saved, so that it doesn't stay on the database without a storage.
+        // Not saved, so that it doesn't stay on the database without a storage. Detach takes the options of the item with it.
         player.PersistenceContext.Detach(resultItem);
-        player.Logger.LogWarning("Crafted item {Item} of player {Player} is lost: it doesn't fit into the crafting dialog and the player is on no map.", resultItem, player);
+        player.Logger.LogError("Crafted item {Item} of player {Player} is lost: it doesn't fit into the crafting dialog and can't be dropped.", resultItem, player);
     }
 
     private bool GetsSockets(Item resultItem)

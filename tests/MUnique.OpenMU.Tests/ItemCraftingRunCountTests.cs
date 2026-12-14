@@ -138,10 +138,10 @@ public class ItemCraftingRunCountTests
     }
 
     /// <summary>
-    /// Tests that a result item which doesn't fit into the crafting dialog is dropped next to the player instead of being lost.
+    /// Tests that a mix of one run is refused before anything is paid or consumed, when its result doesn't fit into the crafting dialog.
     /// </summary>
     [Test]
-    public async ValueTask ResultWhichDoesNotFitIsDroppedAsync()
+    public async ValueTask MixRefusesASingleRunWhoseResultDoesNotFitAsync()
     {
         var (player, _, resultDefinition) = await PrepareAsync(maximumRunCount: 1, ingredientCount: 1).ConfigureAwait(false);
         resultDefinition.Width = 2;
@@ -151,8 +151,53 @@ public class ItemCraftingRunCountTests
 
         Assert.Multiple(() =>
         {
+            Assert.That(player.TemporaryStorage!.Items.Count(), Is.EqualTo(1));
+            Assert.That(player.Money, Is.EqualTo(InitialMoney));
+        });
+        Mock.Get(player.ViewPlugIns.GetPlugIn<IShowItemCraftingResultPlugIn>()!)
+            .Verify(p => p.ShowResultAsync(CraftingResult.TooManyItems, null), Times.Once);
+    }
+
+    /// <summary>
+    /// Tests that a result item which doesn't fit into the crafting dialog is dropped next to the player instead of being lost,
+    /// and that the backup of the inventory is cleared, so that a disconnect doesn't restore the consumed items next to the dropped result.
+    /// </summary>
+    [Test]
+    public async ValueTask ResultWhichDoesNotFitIsDroppedAsync()
+    {
+        var (player, crafting, resultDefinition) = await PrepareAsync(maximumRunCount: 1, ingredientCount: 1).ConfigureAwait(false);
+        resultDefinition.Width = 2;
+        resultDefinition.Height = 5;
+        Assert.That(player.BackupInventory, Is.Not.Null);
+
+        // Directly at the handler: the action refuses such a mix before (MixRefusesASingleRunWhoseResultDoesNotFitAsync).
+        await new SimpleItemCraftingHandler(crafting.SimpleCraftingSettings!).DoMixAsync(player, 0).ConfigureAwait(false);
+
+        Assert.Multiple(() =>
+        {
             Assert.That(player.TemporaryStorage!.Items, Is.Empty);
             Assert.That(player.CurrentMap!.GetDropsInRange(player.Position, 1).OfType<DroppedItem>().Select(d => d.Item.Definition), Is.EqualTo(new[] { resultDefinition }));
+            Assert.That(player.BackupInventory, Is.Null);
+        });
+    }
+
+    /// <summary>
+    /// Tests that a result item which is bound to the character is not dropped, when it doesn't fit into the crafting dialog.
+    /// </summary>
+    [Test]
+    public async ValueTask BoundResultWhichDoesNotFitIsNotDroppedAsync()
+    {
+        var (player, crafting, resultDefinition) = await PrepareAsync(maximumRunCount: 1, ingredientCount: 1).ConfigureAwait(false);
+        resultDefinition.Width = 2;
+        resultDefinition.Height = 5;
+        resultDefinition.IsBoundToCharacter = true;
+
+        await new SimpleItemCraftingHandler(crafting.SimpleCraftingSettings!).DoMixAsync(player, 0).ConfigureAwait(false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(player.CurrentMap!.GetDropsInRange(player.Position, 1), Is.Empty);
+            Assert.That(player.BackupInventory, Is.Null);
         });
     }
 

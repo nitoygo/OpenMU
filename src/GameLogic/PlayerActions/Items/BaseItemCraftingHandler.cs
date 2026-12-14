@@ -60,18 +60,17 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
         await player.InvokeViewPlugInAsync<IUpdateMoneyPlugIn>(p => p.UpdateMoneyAsync()).ConfigureAwait(false);
 
         var successfulRuns = Enumerable.Range(0, runCount).Where(_ => Rand.NextRandomBool(successRate)).ToList();
+
+        // From here on, the outcome changes the items: the backup would restore consumed items after a sudden disconnect,
+        // next to created or dropped results which it doesn't know. The restore mechanism of the temporary storage
+        // returns what stays in the crafting dialog.
+        player.BackupInventory = null;
         if (successfulRuns.Count > 0)
         {
             player.Logger.LogInformation("Crafting succeeded in {successfulRuns} of {runCount} runs with success chance: {successRate} %", successfulRuns.Count, runCount, successRate);
             if (await this.DoTheMixAsync(items, player, socketSlot, successRate, successfulRuns, runCount).ConfigureAwait(false) is { } item)
             {
                 player.Logger.LogInformation("Crafted item: {item}", item);
-
-                // Reset backup inventory to avoid old items are restored after success and sudden disconnect of the client.
-                // Newly created items are not in the backup inventory, so they won't be restored in case of a disconnect.
-                // So the best solution is to just clear it and rely on the restore mechanism for the temporary storage.
-                player.BackupInventory = null;
-
                 return (CraftingResult.Success, item);
             }
 
@@ -80,9 +79,6 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
         }
 
         player.Logger.LogInformation("Crafting failed with success chance: {successRate} %", successRate);
-
-        // Reset backup inventory to avoid items are restored after failure and sudden disconnect of the client.
-        player.BackupInventory = null;
         var referencedItemsProtected = items.Any(link => link.ItemRequirement.FailResult == MixResult.DisappearAndProtectReferencedItems && link.Items.Any());
         foreach (var i in items)
         {

@@ -34,9 +34,10 @@ public class ItemCraftAction
             return;
         }
 
-        if (runCount > 1 && !this.ResultItemsFit(player, crafting, runCount))
+        if (!this.ResultItemsFit(player, crafting, runCount))
         {
-            // Like the run count check, before anything is paid or consumed.
+            // Like the run count check, before anything is paid or consumed. A handler drops a result which still
+            // doesn't fit, e.g. one next to an item which stays in the dialog (SimpleItemCraftingHandler).
             await player.InvokeViewPlugInAsync<IShowItemCraftingResultPlugIn>(p => p.ShowResultAsync(CraftingResult.TooManyItems, null)).ConfigureAwait(false);
             return;
         }
