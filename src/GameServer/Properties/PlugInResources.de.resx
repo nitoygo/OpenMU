@@ -453,6 +453,12 @@
   <data name="ChaosMixHandlerPlugIn_Description" xml:space="preserve">
     <value>Handler für Pakete von Chaos-Kombinationen.</value>
   </data>
+  <data name="CraftingRunCountCheckHandlerPlugIn_Name" xml:space="preserve">
+    <value>Prüfung der Anzahl der Herstellungsdurchläufe</value>
+  </data>
+  <data name="CraftingRunCountCheckHandlerPlugIn_Description" xml:space="preserve">
+    <value>Handler für die Anfrage, die prüft, ob eine Herstellung mehrmals ausgeführt werden kann.</value>
+  </data>
   <data name="ConsumeItemHandlerPlugIn_Name" xml:space="preserve">
     <value>Handler für den Verbrauch von Gegenständen</value>
   </data>
@@ -2690,6 +2696,12 @@
   </data>
   <data name="ShowItemCraftingPreviewExtendedPlugIn_Description" xml:space="preserve">
     <value>Die erweiterte Implementierung von IShowItemCraftingPreviewPlugIn, die alles mit spezifischen Datenpaketen an den Spielclient weiterleitet.</value>
+  </data>
+  <data name="ShowCraftingRunCountCheckResultPlugIn_Name" xml:space="preserve">
+    <value>Ergebnis der Prüfung der Herstellungsdurchläufe anzeigen</value>
+  </data>
+  <data name="ShowCraftingRunCountCheckResultPlugIn_Description" xml:space="preserve">
+    <value>Die Standardimplementierung von IShowCraftingRunCountCheckResultPlugIn, die alles mit spezifischen Datenpaketen an den Spielclient weiterleitet.</value>
   </data>
   <data name="ShowWarpListExtendedPlugIn_Name" xml:space="preserve">
     <value>Warp-Liste anzeigen (erweitert)</value>

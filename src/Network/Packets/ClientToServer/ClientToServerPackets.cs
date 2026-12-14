@@ -13295,6 +13295,94 @@ public readonly struct CraftingDialogCloseRequest
 
 
 /// <summary>
+/// Is sent by the client when: The player wants to execute a crafting more than once at the chaos machine.
+/// Causes reaction on server side: The server checks if the crafting can be executed this many times, and if the resulting items would fit. It answers with a CraftingRunCountCheckResult.
+/// </summary>
+public readonly struct CraftingRunCountCheckRequest
+{
+    private readonly Memory<byte> _data;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CraftingRunCountCheckRequest"/> struct.
+    /// </summary>
+    /// <param name="data">The underlying data.</param>
+    public CraftingRunCountCheckRequest(Memory<byte> data)
+        : this(data, true)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CraftingRunCountCheckRequest"/> struct.
+    /// </summary>
+    /// <param name="data">The underlying data.</param>
+    /// <param name="initialize">If set to <c>true</c>, the header data is automatically initialized and written to the underlying span.</param>
+    private CraftingRunCountCheckRequest(Memory<byte> data, bool initialize)
+    {
+        this._data = data;
+        if (initialize)
+        {
+            var header = this.Header;
+            header.Type = HeaderType;
+            header.Code = Code;
+            header.Length = (byte)Math.Min(data.Length, Length);
+        }
+    }
+
+    /// <summary>
+    /// Gets the header type of this data packet.
+    /// </summary>
+    public static byte HeaderType => 0xC1;
+
+    /// <summary>
+    /// Gets the operation code of this data packet.
+    /// </summary>
+    public static byte Code => 0x88;
+
+    /// <summary>
+    /// Gets the initial length of this data packet. When the size is dynamic, this value may be bigger than actually needed.
+    /// </summary>
+    public static int Length => 6;
+
+    /// <summary>
+    /// Gets the header of this packet.
+    /// </summary>
+    public C1Header Header => new (this._data);
+
+    /// <summary>
+    /// Gets or sets how many times the crafting should be executed.
+    /// </summary>
+    public byte RunCount
+    {
+        get => this._data.Span[3];
+        set => this._data.Span[3] = value;
+    }
+
+    /// <summary>
+    /// Gets or sets the number of the crafting.
+    /// </summary>
+    public ushort MixNumber
+    {
+        get => ReadUInt16LittleEndian(this._data.Span[4..]);
+        set => WriteUInt16LittleEndian(this._data.Span[4..], value);
+    }
+
+    /// <summary>
+    /// Performs an implicit conversion from a Memory of bytes to a <see cref="CraftingRunCountCheckRequest"/>.
+    /// </summary>
+    /// <param name="packet">The packet as span.</param>
+    /// <returns>The packet as struct.</returns>
+    public static implicit operator CraftingRunCountCheckRequest(Memory<byte> packet) => new (packet, false);
+
+    /// <summary>
+    /// Performs an implicit conversion from <see cref="CraftingRunCountCheckRequest"/> to a Memory of bytes.
+    /// </summary>
+    /// <param name="packet">The packet as struct.</param>
+    /// <returns>The packet as byte span.</returns>
+    public static implicit operator Memory<byte>(CraftingRunCountCheckRequest packet) => packet._data; 
+}
+
+
+/// <summary>
 /// Is sent by the client when: The client requests the current friend list.
 /// Causes reaction on server side: The server sends the friend list to the client.
 /// </summary>

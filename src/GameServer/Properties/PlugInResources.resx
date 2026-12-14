@@ -453,6 +453,12 @@
   <data name="ChaosMixHandlerPlugIn_Description" xml:space="preserve">
     <value>Handler for chaos mix packets.</value>
   </data>
+  <data name="CraftingRunCountCheckHandlerPlugIn_Name" xml:space="preserve">
+    <value>Crafting Run Count Check Handler</value>
+  </data>
+  <data name="CraftingRunCountCheckHandlerPlugIn_Description" xml:space="preserve">
+    <value>Handler for the request which checks if a crafting can be executed more than once.</value>
+  </data>
   <data name="ConsumeItemHandlerPlugIn_Name" xml:space="preserve">
     <value>Consume Item Handler</value>
   </data>
@@ -2794,6 +2800,12 @@
   </data>
   <data name="ShowItemCraftingPreviewExtendedPlugIn_Description" xml:space="preserve">
     <value>The extended implementation of the IShowItemCraftingPreviewPlugIn which is forwarding everything to the game client with specific data packets.</value>
+  </data>
+  <data name="ShowCraftingRunCountCheckResultPlugIn_Name" xml:space="preserve">
+    <value>Show Crafting Run Count Check Result</value>
+  </data>
+  <data name="ShowCraftingRunCountCheckResultPlugIn_Description" xml:space="preserve">
+    <value>The default implementation of the IShowCraftingRunCountCheckResultPlugIn which is forwarding everything to the game client with specific data packets.</value>
   </data>
   <data name="ShowWarpListExtendedPlugIn_Name" xml:space="preserve">
     <value>Show warp list (extended)</value>

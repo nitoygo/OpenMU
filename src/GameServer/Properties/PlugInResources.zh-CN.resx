@@ -394,6 +394,12 @@
   <data name="ChaosMixHandlerPlugIn_Description" xml:space="preserve">
     <value>处理玛雅合成相关数据包。</value>
   </data>
+  <data name="CraftingRunCountCheckHandlerPlugIn_Name" xml:space="preserve">
+    <value>合成次数检查处理器</value>
+  </data>
+  <data name="CraftingRunCountCheckHandlerPlugIn_Description" xml:space="preserve">
+    <value>处理检查合成是否可以多次执行的请求。</value>
+  </data>
   <data name="ConsumeItemHandlerPlugIn_Name" xml:space="preserve">
     <value>使用物品处理</value>
   </data>
@@ -2537,6 +2543,12 @@
   </data>
   <data name="ShowItemCraftingPreviewExtendedPlugIn_Description" xml:space="preserve">
     <value>IShowItemCraftingPreviewPlugIn 的扩展实现，通过特定数据包将所有内容转发到游戏客户端。</value>
+  </data>
+  <data name="ShowCraftingRunCountCheckResultPlugIn_Name" xml:space="preserve">
+    <value>显示合成次数检查结果</value>
+  </data>
+  <data name="ShowCraftingRunCountCheckResultPlugIn_Description" xml:space="preserve">
+    <value>IShowCraftingRunCountCheckResultPlugIn 的默认实现，通过特定数据包将所有内容转发到游戏客户端。</value>
   </data>
   <data name="IllusionTempleEnterHandlerPlugIn_Name" xml:space="preserve"><value>幻影寺院入场请求处理器</value></data>
   <data name="IllusionTempleEnterHandlerPlugIn_Description" xml:space="preserve"><value>处理幻影寺院入场请求数据包。</value></data>

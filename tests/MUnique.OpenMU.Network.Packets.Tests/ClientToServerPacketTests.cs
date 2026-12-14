@@ -3003,6 +3003,28 @@ public class PacketStructureTests
     }
 
     /// <summary>
+    /// Tests the packet size calculation for CraftingRunCountCheckRequest.
+    /// </summary>
+    [Test]
+    public void CraftingRunCountCheckRequest_PacketSizeValidation()
+    {
+        // Fixed-length packet validation
+        const int expectedLength = 6;
+        var actualLength = CraftingRunCountCheckRequestRef.Length;
+        
+        Assert.That(actualLength, Is.EqualTo(expectedLength), 
+            "Packet length mismatch: declared length does not match calculated size");
+        
+        // Validate field 'RunCount' boundary
+        Assert.That(3 + 1, Is.LessThanOrEqualTo(expectedLength), 
+            "Field 'RunCount' exceeds packet boundary");
+        
+        // Validate field 'MixNumber' boundary
+        Assert.That(4 + 2, Is.LessThanOrEqualTo(expectedLength), 
+            "Field 'MixNumber' exceeds packet boundary");
+    }
+
+    /// <summary>
     /// Tests the packet size calculation for FriendListRequest.
     /// </summary>
     [Test]

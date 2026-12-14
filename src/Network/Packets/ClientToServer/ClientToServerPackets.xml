@@ -3382,6 +3382,29 @@
     </Packet>
     <Packet>
       <HeaderType>C1Header</HeaderType>
+      <Code>88</Code>
+      <Name>CraftingRunCountCheckRequest</Name>
+      <Length>6</Length>
+      <Direction>ClientToServer</Direction>
+      <SentWhen>The player wants to execute a crafting more than once at the chaos machine.</SentWhen>
+      <CausedReaction>The server checks if the crafting can be executed this many times, and if the resulting items would fit. It answers with a CraftingRunCountCheckResult.</CausedReaction>
+      <Fields>
+        <Field>
+          <Index>3</Index>
+          <Type>Byte</Type>
+          <Name>RunCount</Name>
+          <Description>How many times the crafting should be executed.</Description>
+        </Field>
+        <Field>
+          <Index>4</Index>
+          <Type>ShortLittleEndian</Type>
+          <Name>MixNumber</Name>
+          <Description>The number of the crafting.</Description>
+        </Field>
+      </Fields>
+    </Packet>
+    <Packet>
+      <HeaderType>C1Header</HeaderType>
       <Code>C0</Code>
       <Name>FriendListRequest</Name>
       <Length>3</Length>

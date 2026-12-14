@@ -1825,6 +1825,24 @@ namespace MUnique.OpenMU.GameServer.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Handler for the request which checks if a crafting can be executed more than once..
+        /// </summary>
+        public static string CraftingRunCountCheckHandlerPlugIn_Description {
+            get {
+                return ResourceManager.GetString("CraftingRunCountCheckHandlerPlugIn_Description", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Crafting Run Count Check Handler.
+        /// </summary>
+        public static string CraftingRunCountCheckHandlerPlugIn_Name {
+            get {
+                return ResourceManager.GetString("CraftingRunCountCheckHandlerPlugIn_Name", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Packet handler for character master skill point adding (0xF3, 0x52 identifier)..
         /// </summary>
         public static string CharacterAddMasterPointPacketHandlerPlugIn_Description {
@@ -6753,6 +6771,24 @@ namespace MUnique.OpenMU.GameServer.Properties {
         public static string ShowItemCraftingPreviewExtendedPlugIn_Name {
             get {
                 return ResourceManager.GetString("ShowItemCraftingPreviewExtendedPlugIn_Name", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The default implementation of the IShowCraftingRunCountCheckResultPlugIn which is forwarding everything to the game client with specific data packets..
+        /// </summary>
+        public static string ShowCraftingRunCountCheckResultPlugIn_Description {
+            get {
+                return ResourceManager.GetString("ShowCraftingRunCountCheckResultPlugIn_Description", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Show Crafting Run Count Check Result.
+        /// </summary>
+        public static string ShowCraftingRunCountCheckResultPlugIn_Name {
+            get {
+                return ResourceManager.GetString("ShowCraftingRunCountCheckResultPlugIn_Name", resourceCulture);
             }
         }
         

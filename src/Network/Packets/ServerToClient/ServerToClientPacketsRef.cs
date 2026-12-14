@@ -22779,12 +22779,21 @@ public readonly ref struct ItemCraftingPreviewExtendedRef
     }
 
     /// <summary>
-    /// Gets or sets the success rate in percent, including the crafting bonus of the character.
+    /// Gets or sets the success rate in percent of each run, including the crafting bonus of the character.
     /// </summary>
     public byte SuccessRate
     {
         get => this._data[4];
         set => this._data[4] = value;
+    }
+
+    /// <summary>
+    /// Gets or sets how many times the crafting can be executed with the items. The price is the one of all runs. 0, if the items don't match any crafting.
+    /// </summary>
+    public byte RunCount
+    {
+        get => this._data[5];
+        set => this._data[5] = value;
     }
 
     /// <summary>
@@ -22797,7 +22806,7 @@ public readonly ref struct ItemCraftingPreviewExtendedRef
     }
 
     /// <summary>
-    /// Gets or sets the price in zen, without the tax of the chaos machine.
+    /// Gets or sets the price in zen of all runs, without the tax of the chaos machine.
     /// </summary>
     public uint Price
     {
@@ -22818,6 +22827,85 @@ public readonly ref struct ItemCraftingPreviewExtendedRef
     /// <param name="packet">The packet as struct.</param>
     /// <returns>The packet as byte span.</returns>
     public static implicit operator Span<byte>(ItemCraftingPreviewExtendedRef packet) => packet._data; 
+}
+
+
+/// <summary>
+/// Is sent by the server when: After the client sent a CraftingRunCountCheckRequest. It has the same code as the ItemCraftingPreviewExtended, but a different length.
+/// Causes reaction on client side: If the crafting can be executed this many times, the client asks the player to confirm it, and then sends the ChaosMachineMixRequestExtended with the run count.
+/// </summary>
+public readonly ref struct CraftingRunCountCheckResultRef
+{
+    private readonly Span<byte> _data;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CraftingRunCountCheckResultRef"/> struct.
+    /// </summary>
+    /// <param name="data">The underlying data.</param>
+    public CraftingRunCountCheckResultRef(Span<byte> data)
+        : this(data, true)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CraftingRunCountCheckResultRef"/> struct.
+    /// </summary>
+    /// <param name="data">The underlying data.</param>
+    /// <param name="initialize">If set to <c>true</c>, the header data is automatically initialized and written to the underlying span.</param>
+    private CraftingRunCountCheckResultRef(Span<byte> data, bool initialize)
+    {
+        this._data = data;
+        if (initialize)
+        {
+            var header = this.Header;
+            header.Type = HeaderType;
+            header.Code = Code;
+            header.Length = (byte)Math.Min(data.Length, Length);
+        }
+    }
+
+    /// <summary>
+    /// Gets the header type of this data packet.
+    /// </summary>
+    public static byte HeaderType => 0xC1;
+
+    /// <summary>
+    /// Gets the operation code of this data packet.
+    /// </summary>
+    public static byte Code => 0x88;
+
+    /// <summary>
+    /// Gets the initial length of this data packet. When the size is dynamic, this value may be bigger than actually needed.
+    /// </summary>
+    public static int Length => 4;
+
+    /// <summary>
+    /// Gets the header of this packet.
+    /// </summary>
+    public C1HeaderRef Header => new (this._data);
+
+    /// <summary>
+    /// Gets or sets true (1), if the crafting can be executed this many times and the resulting items would fit; Otherwise, false (0).
+    /// </summary>
+    public bool IsPossible
+    {
+        get => this._data[3..].GetBoolean();
+        set => this._data[3..].SetBoolean(value);
+    }
+
+    /// <summary>
+    /// Performs an implicit conversion from a Span of bytes to a <see cref="CraftingRunCountCheckResult"/>.
+    /// </summary>
+    /// <param name="packet">The packet as span.</param>
+    /// <returns>The packet as struct.</returns>
+    public static implicit operator CraftingRunCountCheckResultRef(Span<byte> packet) => new (packet, false);
+
+    /// <summary>
+    /// Performs an implicit conversion from <see cref="CraftingRunCountCheckResult"/> to a Span of bytes.
+    /// </summary>
+    /// <param name="packet">The packet as struct.</param>
+    /// <returns>The packet as byte span.</returns>
+    public static implicit operator Span<byte>(CraftingRunCountCheckResultRef packet) => packet._data; 
 }
 
 

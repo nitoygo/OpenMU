@@ -138,6 +138,7 @@
   * [C1 86 - ItemCraftingResult (by server)](C1-86-ItemCraftingResult_by-server.md)
   * [C1 87 - CraftingDialogClosed075 (by server)](C1-87-CraftingDialogClosed075_by-server.md)
   * [C1 88 - ItemCraftingPreviewExtended (by server)](C1-88-ItemCraftingPreviewExtended_by-server.md)
+  * [C1 88 - CraftingRunCountCheckResult (by server)](C1-88-CraftingRunCountCheckResult_by-server.md)
   * [C1 8E 01 - MapMoveChecksumKey (by server)](C1-8E-01-MapMoveChecksumKey_by-server.md)
   * [C1 8E 03 - MapMoveResponse (by server)](C1-8E-03-MapMoveResponse_by-server.md)
   * [C1 90 - DevilSquareEnterResult (by server)](C1-90-DevilSquareEnterResult_by-server.md)

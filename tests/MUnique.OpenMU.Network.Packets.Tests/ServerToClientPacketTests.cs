@@ -4969,6 +4969,10 @@ public class PacketStructureTests
         Assert.That(4 + 1, Is.LessThanOrEqualTo(expectedLength), 
             "Field 'SuccessRate' exceeds packet boundary");
         
+        // Validate field 'RunCount' boundary
+        Assert.That(5 + 1, Is.LessThanOrEqualTo(expectedLength), 
+            "Field 'RunCount' exceeds packet boundary");
+        
         // Validate field 'MixNumber' boundary
         Assert.That(6 + 2, Is.LessThanOrEqualTo(expectedLength), 
             "Field 'MixNumber' exceeds packet boundary");
@@ -4976,6 +4980,24 @@ public class PacketStructureTests
         // Validate field 'Price' boundary
         Assert.That(8 + 4, Is.LessThanOrEqualTo(expectedLength), 
             "Field 'Price' exceeds packet boundary");
+    }
+
+    /// <summary>
+    /// Tests the packet size calculation for CraftingRunCountCheckResult.
+    /// </summary>
+    [Test]
+    public void CraftingRunCountCheckResult_PacketSizeValidation()
+    {
+        // Fixed-length packet validation
+        const int expectedLength = 4;
+        var actualLength = CraftingRunCountCheckResultRef.Length;
+        
+        Assert.That(actualLength, Is.EqualTo(expectedLength), 
+            "Packet length mismatch: declared length does not match calculated size");
+        
+        // Validate field 'IsPossible' boundary
+        Assert.That(3 + 1, Is.LessThanOrEqualTo(expectedLength), 
+            "Field 'IsPossible' exceeds packet boundary");
     }
 
     /// <summary>

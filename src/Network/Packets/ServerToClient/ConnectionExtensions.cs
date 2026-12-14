@@ -4876,14 +4876,15 @@ public static class ConnectionExtensions
     /// </summary>
     /// <param name="connection">The connection.</param>
     /// <param name="mixType">The number of the crafting which matches the items, which is also sent by the client to execute it. 0, if the items don't match any crafting, or if its number is above 255 (see MixNumber).</param>
-    /// <param name="successRate">The success rate in percent, including the crafting bonus of the character.</param>
+    /// <param name="successRate">The success rate in percent of each run, including the crafting bonus of the character.</param>
+    /// <param name="runCount">How many times the crafting can be executed with the items. The price is the one of all runs. 0, if the items don't match any crafting.</param>
     /// <param name="mixNumber">The 16-bit number of the crafting which matches the items. 0, if the items don't match any crafting.</param>
-    /// <param name="price">The price in zen, without the tax of the chaos machine.</param>
+    /// <param name="price">The price in zen of all runs, without the tax of the chaos machine.</param>
     /// <remarks>
     /// Is sent by the server when: After the items of the crafting dialog changed, e.g. at the chaos machine.
     /// Causes reaction on client side: The game client shows the success rate and the price of the crafting which matches the items, as they are calculated by the server, instead of calculating them by itself.
     /// </remarks>
-    public static async ValueTask SendItemCraftingPreviewExtendedAsync(this IConnection? connection, byte @mixType, byte @successRate, ushort @mixNumber, uint @price)
+    public static async ValueTask SendItemCraftingPreviewExtendedAsync(this IConnection? connection, byte @mixType, byte @successRate, byte @runCount, ushort @mixNumber, uint @price)
     {
         if (connection is null)
         {
@@ -4896,8 +4897,37 @@ public static class ConnectionExtensions
             var packet = new ItemCraftingPreviewExtendedRef(connection.Output.GetSpan(length)[..length]);
             packet.MixType = @mixType;
             packet.SuccessRate = @successRate;
+            packet.RunCount = @runCount;
             packet.MixNumber = @mixNumber;
             packet.Price = @price;
+
+            return packet.Header.Length;
+        }
+
+        await connection.SendAsync(WritePacket).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Sends a <see cref="CraftingRunCountCheckResult" /> to this connection.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="isPossible">True (1), if the crafting can be executed this many times and the resulting items would fit; Otherwise, false (0).</param>
+    /// <remarks>
+    /// Is sent by the server when: After the client sent a CraftingRunCountCheckRequest. It has the same code as the ItemCraftingPreviewExtended, but a different length.
+    /// Causes reaction on client side: If the crafting can be executed this many times, the client asks the player to confirm it, and then sends the ChaosMachineMixRequestExtended with the run count.
+    /// </remarks>
+    public static async ValueTask SendCraftingRunCountCheckResultAsync(this IConnection? connection, bool @isPossible)
+    {
+        if (connection is null)
+        {
+            return;
+        }
+
+        int WritePacket()
+        {
+            var length = CraftingRunCountCheckResultRef.Length;
+            var packet = new CraftingRunCountCheckResultRef(connection.Output.GetSpan(length)[..length]);
+            packet.IsPossible = @isPossible;
 
             return packet.Header.Length;
         }

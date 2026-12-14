@@ -75,7 +75,7 @@ public class ItemCraftingNumberTests
     {
         var (player, output) = PlayerTestHelper.CreateRemotePlayer();
 
-        await new ShowItemCraftingPreviewExtendedPlugIn(player).ShowCraftingPreviewAsync(new ItemCrafting { Number = number }, 40, 1000).ConfigureAwait(false);
+        await new ShowItemCraftingPreviewExtendedPlugIn(player).ShowCraftingPreviewAsync(new ItemCrafting { Number = number }, 40, 1000, 1).ConfigureAwait(false);
 
         var packet = (ItemCraftingPreviewExtended)output.ToArray().AsMemory();
         Assert.Multiple(() =>
@@ -83,6 +83,7 @@ public class ItemCraftingNumberTests
             Assert.That(packet.MixType, Is.EqualTo(expectedMixType));
             Assert.That(packet.MixNumber, Is.EqualTo((ushort)number));
             Assert.That(packet.SuccessRate, Is.EqualTo(40));
+            Assert.That(packet.RunCount, Is.EqualTo(1));
             Assert.That(packet.Price, Is.EqualTo(1000));
         });
     }

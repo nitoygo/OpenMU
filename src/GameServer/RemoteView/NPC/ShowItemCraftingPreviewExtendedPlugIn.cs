@@ -29,12 +29,12 @@ public class ShowItemCraftingPreviewExtendedPlugIn : IShowItemCraftingPreviewPlu
     public ShowItemCraftingPreviewExtendedPlugIn(RemotePlayer player) => this._player = player;
 
     /// <inheritdoc />
-    public async ValueTask ShowCraftingPreviewAsync(ItemCrafting? crafting, byte successRate, int price)
+    public async ValueTask ShowCraftingPreviewAsync(ItemCrafting? crafting, byte successRate, int price, byte runCount)
     {
         var number = crafting?.Number ?? 0;
 
         // Clients which only read the byte must not get the truncated number of another crafting.
         var mixType = number is >= 0 and <= byte.MaxValue ? (byte)number : (byte)0;
-        await this._player.Connection.SendItemCraftingPreviewExtendedAsync(mixType, successRate, (ushort)number, (uint)Math.Max(price, 0)).ConfigureAwait(false);
+        await this._player.Connection.SendItemCraftingPreviewExtendedAsync(mixType, successRate, runCount, (ushort)number, (uint)Math.Max(price, 0)).ConfigureAwait(false);
     }
 }

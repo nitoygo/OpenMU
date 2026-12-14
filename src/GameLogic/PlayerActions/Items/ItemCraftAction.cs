@@ -6,6 +6,7 @@ namespace MUnique.OpenMU.GameLogic.PlayerActions.Items;
 
 using System.Collections.Concurrent;
 using MUnique.OpenMU.DataModel.Configuration.ItemCrafting;
+using MUnique.OpenMU.DataModel.Configuration.Items;
 using MUnique.OpenMU.GameLogic.Views.NPC;
 
 /// <summary>
@@ -21,12 +22,13 @@ public class ItemCraftAction
     /// <param name="player">The player.</param>
     /// <param name="craftingNumber">The <see cref="ItemCrafting.Number"/> which the client sent.</param>
     /// <param name="socketSlot">The socket slot.</param>
-    public async ValueTask MixItemsAsync(Player player, short craftingNumber, byte socketSlot)
+    /// <param name="runCount">How many times the crafting should be executed, up to <see cref="ItemCrafting.MaximumRunCount"/>.</param>
+    public async ValueTask MixItemsAsync(Player player, short craftingNumber, byte socketSlot, byte runCount = 1)
     {
         var npcStats = player.OpenedNpc?.Definition;
 
         var crafting = this.FindCrafting(player, npcStats, craftingNumber);
-        if (crafting is null)
+        if (crafting is null || runCount < 1 || runCount > GetMaximumRunCount(crafting))
         {
             await player.InvokeViewPlugInAsync<IShowItemCraftingResultPlugIn>(p => p.ShowResultAsync(CraftingResult.IncorrectMixItems, null)).ConfigureAwait(false);
             return;
@@ -37,7 +39,9 @@ public class ItemCraftAction
         (CraftingResult, Item?) result;
         try
         {
-            result = await craftingHandler.DoMixAsync(player, socketSlot).ConfigureAwait(false);
+            result = runCount == 1
+                ? await craftingHandler.DoMixAsync(player, socketSlot).ConfigureAwait(false)
+                : await craftingHandler.DoMixAsync(player, socketSlot, runCount).ConfigureAwait(false);
         }
         catch
         {
@@ -58,6 +62,23 @@ public class ItemCraftAction
         }
 
         await this.ShowCraftingPreviewAsync(player).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Checks if the crafting can be executed the specified number of times, and if its resulting items
+    /// would fit into the crafting dialog, and shows the result.
+    /// </summary>
+    /// <param name="player">The player.</param>
+    /// <param name="craftingNumber">The <see cref="ItemCrafting.Number"/> which the client sent.</param>
+    /// <param name="runCount">The number of runs.</param>
+    public async ValueTask CheckRunCountAsync(Player player, short craftingNumber, byte runCount)
+    {
+        var crafting = this.FindCrafting(player, player.OpenedNpc?.Definition, craftingNumber);
+        var isPossible = crafting is not null
+                         && runCount >= 1
+                         && runCount <= GetMaximumRunCount(crafting)
+                         && ResultItemsFit(player, crafting, runCount);
+        await player.InvokeViewPlugInAsync<IShowCraftingRunCountCheckResultPlugIn>(p => p.ShowRunCountCheckResultAsync(isPossible)).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -95,14 +116,32 @@ public class ItemCraftAction
             return;
         }
 
-        if (this.FindAppropriateCraftingByItems(player) is { } crafting
-            && this.GetCraftingHandler(crafting).GetPreview(player) is var (successRate, price))
+        // Same order as in FindAppropriateCraftingByItems, but the items may also be the ones of more than one run.
+        foreach (var crafting in player.OpenedNpc?.Definition?.ItemCraftings.OrderByDescending(c => c.Number) ?? Enumerable.Empty<ItemCrafting>())
         {
-            await previewPlugIn.ShowCraftingPreviewAsync(crafting, successRate, price).ConfigureAwait(false);
-            return;
+            var handler = this.GetCraftingHandler(crafting);
+            for (var runCount = GetMaximumRunCount(crafting); runCount > 1; runCount--)
+            {
+                if (handler.GetPreview(player, runCount) is var (successRateOfRuns, priceOfRuns))
+                {
+                    await previewPlugIn.ShowCraftingPreviewAsync(crafting, successRateOfRuns, priceOfRuns, runCount).ConfigureAwait(false);
+                    return;
+                }
+            }
+
+            if (handler.TryGetRequiredItems(player, out _, out _) is null)
+            {
+                if (handler.GetPreview(player) is var (successRate, price))
+                {
+                    await previewPlugIn.ShowCraftingPreviewAsync(crafting, successRate, price, 1).ConfigureAwait(false);
+                    return;
+                }
+
+                break;
+            }
         }
 
-        await previewPlugIn.ShowCraftingPreviewAsync(null, 0, 0).ConfigureAwait(false);
+        await previewPlugIn.ShowCraftingPreviewAsync(null, 0, 0, 0).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -127,6 +166,37 @@ public class ItemCraftAction
 
         return craftings.FirstOrDefault(c => this.GetCraftingHandler(c).TryGetRequiredItems(player, out _, out _) is null)
                ?? craftings[0];
+    }
+
+    private static byte GetMaximumRunCount(ItemCrafting crafting) => Math.Max((byte)1, crafting.MaximumRunCount);
+
+    /// <summary>
+    /// Determines whether the result items of all runs would fit into the crafting dialog, after the items in it
+    /// are consumed. Only the result items of the <see cref="SimpleCraftingSettings"/> are known in advance.
+    /// </summary>
+    private static bool ResultItemsFit(Player player, ItemCrafting crafting, byte runCount)
+    {
+        if (player.TemporaryStorage is not { } storage || crafting.SimpleCraftingSettings is not { } settings)
+        {
+            return player.TemporaryStorage is not null;
+        }
+
+        var definitions = settings.ResultItems
+            .Where(r => r.Reference == 0)
+            .Select(r => r.ItemDefinition)
+            .OfType<ItemDefinition>()
+            .ToList();
+        if (settings.ResultItemSelect != ResultItemSelection.All && definitions.Count > 1)
+        {
+            // One of them is selected randomly, so the largest one has to fit.
+            definitions = [definitions.MaxBy(d => d.Width * d.Height)!];
+        }
+
+        var resultItems = Enumerable.Repeat(definitions, runCount)
+            .SelectMany(d => d)
+            .Select(d => (Item)new TemporaryItem { Definition = d })
+            .ToList();
+        return storage.CanAddItems(resultItems, storage.Items.ToList());
     }
 
     private IItemCraftingHandler GetCraftingHandler(ItemCrafting crafting)
