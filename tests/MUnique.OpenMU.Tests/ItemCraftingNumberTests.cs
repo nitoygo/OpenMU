@@ -15,7 +15,6 @@ using MUnique.OpenMU.GameLogic.PlayerActions.Items;
 using MUnique.OpenMU.GameLogic.Views.NPC;
 using MUnique.OpenMU.GameServer.MessageHandler.Items;
 using MUnique.OpenMU.GameServer.RemoteView.NPC;
-using MUnique.OpenMU.Network.Packets.ServerToClient;
 
 /// <summary>
 /// Tests for crafting numbers above 255, which are sent as 16-bit values.
@@ -77,14 +76,9 @@ public class ItemCraftingNumberTests
 
         await new ShowItemCraftingPreviewExtendedPlugIn(player).ShowCraftingPreviewAsync(new ItemCrafting { Number = number }, 40, 1000).ConfigureAwait(false);
 
-        var packet = (ItemCraftingPreviewExtended)output.ToArray().AsMemory();
-        Assert.Multiple(() =>
-        {
-            Assert.That(packet.MixType, Is.EqualTo(expectedMixType));
-            Assert.That(packet.MixNumber, Is.EqualTo((ushort)number));
-            Assert.That(packet.SuccessRate, Is.EqualTo(40));
-            Assert.That(packet.Price, Is.EqualTo(1000));
-        });
+        // Bytes 0 to 11 keep the layout which deployed servers send; the number follows behind them.
+        var expected = new byte[] { 0xC1, 0x0E, 0x88, expectedMixType, 40, 0, 0, 0, 0xE8, 0x03, 0, 0, (byte)number, (byte)(number >> 8) };
+        Assert.That(output.ToArray(), Is.EqualTo(expected));
     }
 
     private static void VerifyResult(Player player, CraftingResult result)

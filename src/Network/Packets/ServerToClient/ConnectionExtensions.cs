@@ -4877,13 +4877,13 @@ public static class ConnectionExtensions
     /// <param name="connection">The connection.</param>
     /// <param name="mixType">The number of the crafting which matches the items, which is also sent by the client to execute it. 0, if the items don't match any crafting, or if its number is above 255 (see MixNumber).</param>
     /// <param name="successRate">The success rate in percent, including the crafting bonus of the character.</param>
-    /// <param name="mixNumber">The 16-bit number of the crafting which matches the items. 0, if the items don't match any crafting.</param>
     /// <param name="price">The price in zen, without the tax of the chaos machine.</param>
+    /// <param name="mixNumber">The 16-bit number of the crafting which matches the items. 0, if the items don't match any crafting.</param>
     /// <remarks>
     /// Is sent by the server when: After the items of the crafting dialog changed, e.g. at the chaos machine.
     /// Causes reaction on client side: The game client shows the success rate and the price of the crafting which matches the items, as they are calculated by the server, instead of calculating them by itself.
     /// </remarks>
-    public static async ValueTask SendItemCraftingPreviewExtendedAsync(this IConnection? connection, byte @mixType, byte @successRate, ushort @mixNumber, uint @price)
+    public static async ValueTask SendItemCraftingPreviewExtendedAsync(this IConnection? connection, byte @mixType, byte @successRate, uint @price, ushort @mixNumber)
     {
         if (connection is null)
         {
@@ -4896,8 +4896,8 @@ public static class ConnectionExtensions
             var packet = new ItemCraftingPreviewExtendedRef(connection.Output.GetSpan(length)[..length]);
             packet.MixType = @mixType;
             packet.SuccessRate = @successRate;
-            packet.MixNumber = @mixNumber;
             packet.Price = @price;
+            packet.MixNumber = @mixNumber;
 
             return packet.Header.Length;
         }

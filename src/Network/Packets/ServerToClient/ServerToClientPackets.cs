@@ -24064,7 +24064,7 @@ public readonly struct ItemCraftingPreviewExtended
     /// <summary>
     /// Gets the initial length of this data packet. When the size is dynamic, this value may be bigger than actually needed.
     /// </summary>
-    public static int Length => 12;
+    public static int Length => 14;
 
     /// <summary>
     /// Gets the header of this packet.
@@ -24090,21 +24090,21 @@ public readonly struct ItemCraftingPreviewExtended
     }
 
     /// <summary>
-    /// Gets or sets the 16-bit number of the crafting which matches the items. 0, if the items don't match any crafting.
-    /// </summary>
-    public ushort MixNumber
-    {
-        get => ReadUInt16LittleEndian(this._data.Span[6..]);
-        set => WriteUInt16LittleEndian(this._data.Span[6..], value);
-    }
-
-    /// <summary>
     /// Gets or sets the price in zen, without the tax of the chaos machine.
     /// </summary>
     public uint Price
     {
         get => ReadUInt32LittleEndian(this._data.Span[8..]);
         set => WriteUInt32LittleEndian(this._data.Span[8..], value);
+    }
+
+    /// <summary>
+    /// Gets or sets the 16-bit number of the crafting which matches the items. 0, if the items don't match any crafting.
+    /// </summary>
+    public ushort MixNumber
+    {
+        get => ReadUInt16LittleEndian(this._data.Span[12..]);
+        set => WriteUInt16LittleEndian(this._data.Span[12..], value);
     }
 
     /// <summary>
