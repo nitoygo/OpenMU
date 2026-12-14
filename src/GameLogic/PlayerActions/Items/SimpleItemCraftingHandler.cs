@@ -36,13 +36,14 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
     /// <remarks>
     /// More than one run is allowed only when a run removes its required items whether it succeeds or fails: then a failed
     /// run leaves nothing in the dialog and creates nothing, so the results of all runs succeeding are the most which have
-    /// to fit (ItemCraftAction.ResultItemsFit). Any other crafting runs only once.
+    /// to fit (<see cref="ResultItemsFit"/>). A randomly selected result out of more than one also runs only once, because
+    /// runs select their results independently, and only the candidates of one run are checked exactly. Any other crafting runs only once.
     /// </remarks>
     protected override CraftingResult? TryGetRequiredItems(Player player, byte runCount, out IList<CraftingRequiredItemLink> items, out byte successRateByItems)
     {
         // Derived handlers may check more in TryGetRequiredItems or modify referenced items, which can't be
         // done for more than one run here.
-        if (runCount == 1 || this.GetType() != typeof(SimpleItemCraftingHandler) || this._settings.ResultItems.Any(r => r.Reference > 0) || !this.RunRemovesItsItems())
+        if (runCount == 1 || this.GetType() != typeof(SimpleItemCraftingHandler) || this._settings.ResultItems.Any(r => r.Reference > 0) || !this.RunRemovesItsItems() || this.SelectsOneOfMoreResults())
         {
             return base.TryGetRequiredItems(player, runCount, out items, out successRateByItems);
         }
@@ -54,6 +55,40 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
     protected override byte GetSuccessRateOfRun(IList<CraftingRequiredItemLink> itemsOfRun, byte successRateOfAllRuns)
     {
         return this.CalculateSuccessRate(itemsOfRun);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Every run succeeds, removes the items whose <see cref="ItemCraftingRequiredItem.SuccessResult"/> removes them,
+    /// and creates its results; that's the most a mix leaves in the dialog, because more than one run requires that a failed
+    /// run removes its items as well. A randomly selected result has to fit with each of its candidates.
+    /// </remarks>
+    protected override bool ResultItemsFit(Player player, IList<CraftingRequiredItemLink> requiredItems, byte runCount)
+    {
+        if (player.TemporaryStorage is not { } storage)
+        {
+            return false;
+        }
+
+        var removedItems = new HashSet<Item>(
+            requiredItems
+                .Where(link => RemovesItems(link.ItemRequirement.SuccessResult))
+                .SelectMany(link => link.Items),
+            ReferenceEqualityComparer.Instance);
+
+        // Each run creates one result per referenced piece of its own run, so all runs together one per referenced piece.
+        var resultCountPerDefinition = this._settings.MultipleAllowed && requiredItems.FirstOrDefault(link => link.ItemRequirement.Reference > 0) is { } referencedItems
+            ? referencedItems.PieceCount
+            : runCount;
+
+        var definitions = this.GetNewResultDefinitions();
+        if (this._settings.ResultItemSelect != ResultItemSelection.All && definitions.Count > 1)
+        {
+            // One of them is selected randomly, and all results of the one run are of it, so each of them has to fit.
+            return definitions.All(definition => storage.CanAddItems(CreateResultItems([definition], resultCountPerDefinition), removedItems));
+        }
+
+        return storage.CanAddItems(CreateResultItems(definitions, resultCountPerDefinition), removedItems);
     }
 
     /// <inheritdoc />
@@ -269,6 +304,14 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
         return pieces == allPieces || allPieces == 0 ? price : price * pieces / allPieces;
     }
 
+    private static List<Item> CreateResultItems(IList<ItemDefinition> definitions, int countPerDefinition)
+    {
+        return Enumerable.Repeat(definitions, countPerDefinition)
+            .SelectMany(d => d)
+            .Select(d => (Item)new TemporaryItem { Definition = d })
+            .ToList();
+    }
+
     /// <summary>
     /// Determines whether a run removes all of its required items, whether it succeeds or fails.
     /// </summary>
@@ -277,6 +320,28 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
     {
         var referencedItemsMayBeProtected = this._settings.RequiredItems.Any(r => r.FailResult == MixResult.DisappearAndProtectReferencedItems);
         return this._settings.RequiredItems.All(r => RemovesItems(r.SuccessResult) && RemovesItems(r.FailResult) && !(referencedItemsMayBeProtected && r.Reference > 0));
+    }
+
+    /// <summary>
+    /// Gets the definitions of the results which are created, not referenced required items.
+    /// </summary>
+    /// <returns>The definitions of the new results.</returns>
+    private List<ItemDefinition> GetNewResultDefinitions()
+    {
+        return this._settings.ResultItems
+            .Where(r => r.Reference == 0)
+            .Select(r => r.ItemDefinition)
+            .OfType<ItemDefinition>()
+            .ToList();
+    }
+
+    /// <summary>
+    /// Determines whether one result is selected randomly out of more than one.
+    /// </summary>
+    /// <returns><c>true</c>, if one result is selected randomly out of more than one.</returns>
+    private bool SelectsOneOfMoreResults()
+    {
+        return this._settings.ResultItemSelect != ResultItemSelection.All && this.GetNewResultDefinitions().Count > 1;
     }
 
     private bool GetsSockets(Item resultItem)
@@ -379,13 +444,13 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
             var itemCount = foundItems.Sum(i => i.IsStackable() ? i.Durability : 1);
             if (itemCount < requiredItem.MinimumAmount * runCount)
             {
-                player.Logger.LogWarning("LackingMixItems: Suspicious action for player with name: {0}, could be hack attempt. Missing item(s): {1}", player.Name, requiredItem);
+                player.Logger.LogDebug("LackingMixItems: player {0}, missing item(s): {1}", player.Name, requiredItem);
                 return CraftingResult.LackingMixItems;
             }
 
             if (itemCount > requiredItem.MaximumAmount * runCount && requiredItem.MaximumAmount > 0)
             {
-                player.Logger.LogWarning("TooManyItems: Suspicious action for player with name: {0}, could be hack attempt. ItemCount: {1}, Required: {2}", player.Name, itemCount, requiredItem);
+                player.Logger.LogDebug("TooManyItems: player {0}, item count: {1}, required: {2}", player.Name, itemCount, requiredItem);
                 return CraftingResult.TooManyItems;
             }
 

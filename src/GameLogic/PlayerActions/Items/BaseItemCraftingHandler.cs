@@ -44,10 +44,22 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
             return (preconditionError, null);
         }
 
-        var (error, _, itemsOfRuns, successRates, price) = this.GetRuns(player, runCount);
+        var (error, items, itemsOfRuns, successRates, price) = this.GetRuns(player, runCount);
         if (error is not null)
         {
+            if (error is CraftingResult.LackingMixItems or CraftingResult.TooManyItems)
+            {
+                // Only here: previews and other probes match the items too, but only a mix request with wrong items is suspicious.
+                player.Logger.LogWarning("{Error}: Suspicious action for player with name: {Name}, could be hack attempt.", error, player.Name);
+            }
+
             return (error.Value, null);
+        }
+
+        if (!this.ResultItemsFit(player, items, runCount))
+        {
+            // Before anything is paid or consumed. A result which still doesn't fit is dropped (SimpleItemCraftingHandler).
+            return (CraftingResult.TooManyItems, null);
         }
 
         var successRate = string.Join(", ", successRates);
@@ -200,6 +212,21 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
     protected virtual byte GetSuccessRateOfRun(IList<CraftingRequiredItemLink> itemsOfRun, byte successRateOfAllRuns)
     {
         return successRateOfAllRuns;
+    }
+
+    /// <summary>
+    /// Determines whether the results of all runs would fit into the crafting dialog, before anything is paid or consumed.
+    /// </summary>
+    /// <remarks>
+    /// Only the handler knows its results in advance; by default, they aren't checked.
+    /// </remarks>
+    /// <param name="player">The player.</param>
+    /// <param name="requiredItems">The required items of all runs.</param>
+    /// <param name="runCount">The number of runs.</param>
+    /// <returns><c>true</c>, if the results would fit.</returns>
+    protected virtual bool ResultItemsFit(Player player, IList<CraftingRequiredItemLink> requiredItems, byte runCount)
+    {
+        return true;
     }
 
     /// <summary>

@@ -168,8 +168,8 @@ public class ItemCraftingRunCountTests
         resultDefinition.Height = 5;
         Assert.That(player.BackupInventory, Is.Not.Null);
 
-        // Directly at the handler: the action refuses such a mix before (MixRefusesASingleRunWhoseResultDoesNotFitAsync).
-        await new SimpleItemCraftingHandler(crafting.SimpleCraftingSettings!).DoMixAsync(player, 0).ConfigureAwait(false);
+        // Without the space check, which refuses such a mix before (MixRefusesASingleRunWhoseResultDoesNotFitAsync).
+        await new SpaceUncheckedCraftingHandler(crafting.SimpleCraftingSettings!).DoMixAsync(player, 0).ConfigureAwait(false);
 
         Assert.Multiple(() =>
         {
@@ -190,7 +190,7 @@ public class ItemCraftingRunCountTests
         resultDefinition.Height = 5;
         resultDefinition.IsBoundToCharacter = true;
 
-        var (result, _) = await new SimpleItemCraftingHandler(crafting.SimpleCraftingSettings!).DoMixAsync(player, 0).ConfigureAwait(false);
+        var (result, _) = await new SpaceUncheckedCraftingHandler(crafting.SimpleCraftingSettings!).DoMixAsync(player, 0).ConfigureAwait(false);
 
         Assert.Multiple(() =>
         {
@@ -304,7 +304,7 @@ public class ItemCraftingRunCountTests
         resultDefinition.Width = 2;
         resultDefinition.Height = 5;
 
-        var (result, _) = await new SimpleItemCraftingHandler(crafting.SimpleCraftingSettings!).DoMixAsync(player, 0).ConfigureAwait(false);
+        var (result, _) = await new SpaceUncheckedCraftingHandler(crafting.SimpleCraftingSettings!).DoMixAsync(player, 0).ConfigureAwait(false);
 
         Assert.That(result, Is.EqualTo(CraftingResult.Success));
     }
@@ -374,6 +374,47 @@ public class ItemCraftingRunCountTests
         });
         Mock.Get(player.ViewPlugIns.GetPlugIn<IShowItemCraftingResultPlugIn>()!)
             .Verify(p => p.ShowResultAsync(CraftingResult.TooManyItems, null), Times.Once);
+    }
+
+    /// <summary>
+    /// Tests that a crafting with one randomly selected result out of more runs only once: over more runs, a mix
+    /// of different candidates may not fit, although each candidate alone fits for all runs.
+    /// </summary>
+    [Test]
+    public async ValueTask RandomResultOfMoreCandidatesRunsOnlyOnceAsync()
+    {
+        var (player, crafting, _) = await PrepareAsync(maximumRunCount: 2, ingredientCount: 2).ConfigureAwait(false);
+        var settings = crafting.SimpleCraftingSettings!;
+        settings.ResultItemSelect = ResultItemSelection.Any;
+        settings.ResultItems.Add(new ItemCraftingResultItem { ItemDefinition = new ItemDefinition { Width = 1, Height = 1, Durability = 1 }, Durability = 1 });
+
+        await new ItemCraftAction().MixItemsAsync(player, CraftingNumber, 0, 2).ConfigureAwait(false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(player.TemporaryStorage!.Items.Count(), Is.EqualTo(2));
+            Assert.That(player.Money, Is.EqualTo(InitialMoney));
+        });
+        Mock.Get(player.ViewPlugIns.GetPlugIn<IShowItemCraftingResultPlugIn>()!)
+            .Verify(p => p.ShowResultAsync(CraftingResult.IncorrectMixItems, null), Times.Once);
+    }
+
+    /// <summary>
+    /// Tests that a player who isn't allowed to do a crafting gets the error of its preconditions,
+    /// even when its result wouldn't fit into the dialog.
+    /// </summary>
+    [Test]
+    public async ValueTask PreconditionErrorComesBeforeTheSpaceCheckAsync()
+    {
+        var (player, crafting, resultDefinition) = await PrepareAsync(maximumRunCount: 1, ingredientCount: 1).ConfigureAwait(false);
+        crafting.ItemCraftingHandlerClassName = typeof(RefusingCraftingHandler).AssemblyQualifiedName!;
+        resultDefinition.Width = 2;
+        resultDefinition.Height = 5;
+
+        await new ItemCraftAction().MixItemsAsync(player, CraftingNumber, 0).ConfigureAwait(false);
+
+        Mock.Get(player.ViewPlugIns.GetPlugIn<IShowItemCraftingResultPlugIn>()!)
+            .Verify(p => p.ShowResultAsync(CraftingResult.CharacterLevelTooLow, null), Times.Once);
     }
 
     /// <summary>
@@ -469,6 +510,48 @@ public class ItemCraftingRunCountTests
         protected override ValueTask<List<Item>> CreateOrModifyResultItemsAsync(IList<CraftingRequiredItemLink> requiredItems, Player player, byte socketSlot, byte successRate)
         {
             return ValueTask.FromResult(new List<Item>());
+        }
+    }
+
+    /// <summary>
+    /// A handler whose preconditions refuse every player.
+    /// </summary>
+    private sealed class RefusingCraftingHandler : SimpleItemCraftingHandler
+    {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="RefusingCraftingHandler"/> class.
+        /// </summary>
+        /// <param name="settings">The settings.</param>
+        public RefusingCraftingHandler(SimpleCraftingSettings settings)
+            : base(settings)
+        {
+        }
+
+        /// <inheritdoc />
+        protected override ValueTask<CraftingResult?> CheckPreconditionsAsync(Player player)
+        {
+            return ValueTask.FromResult<CraftingResult?>(CraftingResult.CharacterLevelTooLow);
+        }
+    }
+
+    /// <summary>
+    /// A handler which doesn't check the space for its results, so that the last resort for a result which doesn't fit is reached.
+    /// </summary>
+    private sealed class SpaceUncheckedCraftingHandler : SimpleItemCraftingHandler
+    {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="SpaceUncheckedCraftingHandler"/> class.
+        /// </summary>
+        /// <param name="settings">The settings.</param>
+        public SpaceUncheckedCraftingHandler(SimpleCraftingSettings settings)
+            : base(settings)
+        {
+        }
+
+        /// <inheritdoc />
+        protected override bool ResultItemsFit(Player player, IList<CraftingRequiredItemLink> requiredItems, byte runCount)
+        {
+            return true;
         }
     }
 }

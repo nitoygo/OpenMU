@@ -34,14 +34,6 @@ public class ItemCraftAction
             return;
         }
 
-        if (!this.ResultItemsFit(player, crafting, runCount))
-        {
-            // Before anything is paid or consumed. A handler drops a result which still
-            // doesn't fit, e.g. one next to an item which stays in the dialog (SimpleItemCraftingHandler).
-            await player.InvokeViewPlugInAsync<IShowItemCraftingResultPlugIn>(p => p.ShowResultAsync(CraftingResult.TooManyItems, null)).ConfigureAwait(false);
-            return;
-        }
-
         var craftingHandler = this.GetCraftingHandler(crafting);
 
         (CraftingResult, Item?) result;
@@ -139,14 +131,6 @@ public class ItemCraftAction
 
     private static byte GetMaximumRunCount(ItemCrafting crafting) => Math.Max((byte)1, crafting.MaximumRunCount);
 
-    private static List<Item> CreateResultItems(IList<ItemDefinition> definitions, int countPerDefinition)
-    {
-        return Enumerable.Repeat(definitions, countPerDefinition)
-            .SelectMany(d => d)
-            .Select(d => (Item)new TemporaryItem { Definition = d })
-            .ToList();
-    }
-
     /// <summary>
     /// Finds the crafting of the npc with the mix type identifier which the client sent.
     /// </summary>
@@ -169,59 +153,6 @@ public class ItemCraftAction
 
         return craftings.FirstOrDefault(c => this.GetCraftingHandler(c).TryGetRequiredItems(player, out _, out _) is null)
                ?? craftings[0];
-    }
-
-    /// <summary>
-    /// Determines whether the result items of all runs would fit into the crafting dialog, when every run succeeds and
-    /// removes the items whose <see cref="ItemCraftingRequiredItem.SuccessResult"/> removes them.
-    /// Only the result items of the <see cref="SimpleCraftingSettings"/> are known in advance.
-    /// </summary>
-    private bool ResultItemsFit(Player player, ItemCrafting crafting, byte runCount)
-    {
-        if (player.TemporaryStorage is not { } storage || crafting.SimpleCraftingSettings is not { } settings)
-        {
-            return player.TemporaryStorage is not null;
-        }
-
-        ICollection<Item> removedItems = storage.Items.ToList();
-        var resultCountPerDefinition = (int)runCount;
-        if (this.GetCraftingHandler(crafting) is BaseItemCraftingHandler handler)
-        {
-            if (handler.GetRequiredItemsAndPrice(player, runCount) is not (null, var requiredItems, _, _))
-            {
-                // The handler reports what's wrong with the items.
-                return true;
-            }
-
-            // Only a successful run creates results, and it removes the items whose success result removes them.
-            // A crafting runs more than once only when a failed run removes its items as well (SimpleItemCraftingHandler),
-            // so the results of all runs succeeding are the most which have to fit.
-            removedItems = new HashSet<Item>(
-                requiredItems
-                    .Where(link => BaseItemCraftingHandler.RemovesItems(link.ItemRequirement.SuccessResult))
-                    .SelectMany(link => link.Items),
-                ReferenceEqualityComparer.Instance);
-
-            if (settings.MultipleAllowed && requiredItems.FirstOrDefault(link => link.ItemRequirement.Reference > 0) is { } referencedItems)
-            {
-                // Each run creates one result per referenced piece of its own run, so all runs together one per referenced piece.
-                resultCountPerDefinition = referencedItems.PieceCount;
-            }
-        }
-
-        var definitions = settings.ResultItems
-            .Where(r => r.Reference == 0)
-            .Select(r => r.ItemDefinition)
-            .OfType<ItemDefinition>()
-            .ToList();
-        if (settings.ResultItemSelect != ResultItemSelection.All && definitions.Count > 1)
-        {
-            // One of them is selected randomly, so each of them has to fit; the largest area isn't the worst shape.
-            // shortcut: each candidate is checked alone, not a random mix of candidates over more results; check the mixes when such a crafting has more than one result.
-            return definitions.All(definition => storage.CanAddItems(CreateResultItems([definition], resultCountPerDefinition), removedItems));
-        }
-
-        return storage.CanAddItems(CreateResultItems(definitions, resultCountPerDefinition), removedItems);
     }
 
     private IItemCraftingHandler GetCraftingHandler(ItemCrafting crafting)
