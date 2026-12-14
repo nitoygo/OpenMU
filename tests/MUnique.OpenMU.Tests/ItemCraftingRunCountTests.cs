@@ -202,6 +202,32 @@ public class ItemCraftingRunCountTests
     }
 
     /// <summary>
+    /// Tests that a failed run applies the <see cref="ItemCraftingRequiredItem.FailResult"/> to its own items,
+    /// while a successful run of the same mix applies the <see cref="ItemCraftingRequiredItem.SuccessResult"/> to its items.
+    /// </summary>
+    [Test]
+    public async ValueTask FailedRunKeepsItsItemsByTheFailResultAsync()
+    {
+        var (player, crafting, resultDefinition) = await PrepareAsync(maximumRunCount: 2, ingredientCount: 2).ConfigureAwait(false);
+        crafting.SimpleCraftingSettings!.SuccessPercent = 50;
+        crafting.SimpleCraftingSettings.RequiredItems.Single().FailResult = MixResult.StaysAsIs;
+        var ingredientDefinition = player.TemporaryStorage!.Items.First().Definition;
+
+        var seed = FindSeedOfOneSuccessInTwoRolls();
+        Rand.UseSeed(seed);
+        try
+        {
+            await new ItemCraftAction().MixItemsAsync(player, CraftingNumber, 0, 2).ConfigureAwait(false);
+        }
+        finally
+        {
+            Rand.UseSeed(null);
+        }
+
+        Assert.That(player.TemporaryStorage.Items.Select(i => i.Definition), Is.EquivalentTo(new[] { ingredientDefinition, resultDefinition }));
+    }
+
+    /// <summary>
     /// Tests that the run count check accepts a run count up to the maximum when the results fit,
     /// and refuses it otherwise.
     /// </summary>
@@ -237,6 +263,21 @@ public class ItemCraftingRunCountTests
         await new ShowCraftingRunCountCheckResultPlugIn(player).ShowRunCountCheckResultAsync(true).ConfigureAwait(false);
 
         Assert.That(output.ToArray(), Is.EqualTo(new byte[] { 0xC1, 0x04, 0x88, 0x01 }));
+    }
+
+    private static int FindSeedOfOneSuccessInTwoRolls()
+    {
+        for (var seed = 0; ; seed++)
+        {
+            Rand.UseSeed(seed);
+            var first = Rand.NextRandomBool(50);
+            var second = Rand.NextRandomBool(50);
+            Rand.UseSeed(null);
+            if (first != second)
+            {
+                return seed;
+            }
+        }
     }
 
     private static async ValueTask<(Player Player, ItemCrafting Crafting, ItemDefinition ResultDefinition)> PrepareAsync(byte maximumRunCount, int ingredientCount)

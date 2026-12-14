@@ -65,27 +65,22 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
         // next to created or dropped results which it doesn't know. The restore mechanism of the temporary storage
         // returns what stays in the crafting dialog.
         player.BackupInventory = null;
-        if (successfulRuns.Count > 0)
+        var item = await this.DoTheMixAsync(items, player, socketSlot, successRate, successfulRuns, runCount).ConfigureAwait(false);
+        if (successfulRuns.Count == 0)
         {
-            player.Logger.LogInformation("Crafting succeeded in {successfulRuns} of {runCount} runs with success chance: {successRate} %", successfulRuns.Count, runCount, successRate);
-            if (await this.DoTheMixAsync(items, player, socketSlot, successRate, successfulRuns, runCount).ConfigureAwait(false) is { } item)
-            {
-                player.Logger.LogInformation("Crafted item: {item}", item);
-                return (CraftingResult.Success, item);
-            }
+            player.Logger.LogInformation("Crafting failed with success chance: {successRate} %", successRate);
+            return (CraftingResult.Failed, null);
+        }
 
+        player.Logger.LogInformation("Crafting succeeded in {successfulRuns} of {runCount} runs with success chance: {successRate} %", successfulRuns.Count, runCount, successRate);
+        if (item is null)
+        {
             player.Logger.LogInformation("Crafting handler failed to mix the items.");
             return (CraftingResult.Failed, null);
         }
 
-        player.Logger.LogInformation("Crafting failed with success chance: {successRate} %", successRate);
-        var referencedItemsProtected = items.Any(link => link.ItemRequirement.FailResult == MixResult.DisappearAndProtectReferencedItems && link.Items.Any());
-        foreach (var i in items)
-        {
-            await this.RequiredItemChangeAsync(player, i, false, referencedItemsProtected).ConfigureAwait(false);
-        }
-
-        return (CraftingResult.Failed, null);
+        player.Logger.LogInformation("Crafted item: {item}", item);
+        return (CraftingResult.Success, item);
     }
 
     /// <inheritdoc/>
@@ -253,7 +248,8 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
     }
 
     /// <summary>
-    /// Performs the crafting with the specified items.
+    /// Performs the crafting with the specified items: each run changes its own items by its success or failure,
+    /// and each successful run creates its result items.
     /// </summary>
     /// <param name="requiredItems">The required items.</param>
     /// <param name="player">The player.</param>
@@ -266,12 +262,17 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
     /// </returns>
     private async ValueTask<Item?> DoTheMixAsync(IList<CraftingRequiredItemLink> requiredItems, Player player, byte socketSlot, byte successRate, IList<int> successfulRuns, byte runCount)
     {
-        foreach (var requiredItemLink in requiredItems)
+        IList<CraftingRequiredItemLink>[] itemsOfRuns = runCount == 1 ? [requiredItems] : SplitIntoRuns(requiredItems, runCount);
+        for (var run = 0; run < runCount; run++)
         {
-            await this.RequiredItemChangeAsync(player, requiredItemLink, true, false).ConfigureAwait(false);
+            var success = successfulRuns.Contains(run);
+            var referencedItemsProtected = !success && itemsOfRuns[run].Any(link => link.ItemRequirement.FailResult == MixResult.DisappearAndProtectReferencedItems && link.Items.Any());
+            foreach (var requiredItemLink in itemsOfRuns[run])
+            {
+                await this.RequiredItemChangeAsync(player, requiredItemLink, success, referencedItemsProtected).ConfigureAwait(false);
+            }
         }
 
-        IList<CraftingRequiredItemLink>[] itemsOfRuns = runCount == 1 ? [requiredItems] : SplitIntoRuns(requiredItems, runCount);
         Item? lastItem = null;
         foreach (var run in successfulRuns)
         {
