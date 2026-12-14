@@ -111,15 +111,6 @@ public class ItemCraftAction
         foreach (var crafting in player.OpenedNpc?.Definition?.ItemCraftings.OrderByDescending(c => c.Number) ?? Enumerable.Empty<ItemCrafting>())
         {
             var handler = this.GetCraftingHandler(crafting);
-            for (var runCount = GetMaximumRunCount(crafting); runCount > 1; runCount--)
-            {
-                if (handler.GetPreview(player, runCount) is var (successRateOfRuns, priceOfRuns))
-                {
-                    await previewPlugIn.ShowCraftingPreviewAsync(crafting, successRateOfRuns, priceOfRuns, runCount).ConfigureAwait(false);
-                    return;
-                }
-            }
-
             if (handler.TryGetRequiredItems(player, out _, out _) is null)
             {
                 if (handler.GetPreview(player) is var (successRate, price))
@@ -129,6 +120,17 @@ public class ItemCraftAction
                 }
 
                 break;
+            }
+
+            // More than one run only when the items don't match one run, e.g. 4 jewels of a crafting
+            // which takes any number of them are one run for 4 results, not 4 runs.
+            for (var runCount = GetMaximumRunCount(crafting); runCount > 1; runCount--)
+            {
+                if (handler.GetPreview(player, runCount) is var (successRateOfRuns, priceOfRuns))
+                {
+                    await previewPlugIn.ShowCraftingPreviewAsync(crafting, successRateOfRuns, priceOfRuns, runCount).ConfigureAwait(false);
+                    return;
+                }
             }
         }
 

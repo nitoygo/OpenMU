@@ -251,6 +251,25 @@ public class ItemCraftingRunCountTests
         Assert.That(player.TemporaryStorage!.Items.Select(i => i.Definition), Is.EqualTo(Enumerable.Repeat(resultDefinition, 3)));
     }
 
+    /// <summary>
+    /// Tests that the preview prefers one run, when the items match one run of a crafting with
+    /// <see cref="SimpleCraftingSettings.MultipleAllowed"/>, which takes any number of referenced items.
+    /// </summary>
+    [Test]
+    public async ValueTask PreviewPrefersOneRunAsync()
+    {
+        var (player, crafting, _) = await PrepareAsync(maximumRunCount: 5, ingredientCount: 4).ConfigureAwait(false);
+        crafting.SimpleCraftingSettings!.MultipleAllowed = true;
+        var required = crafting.SimpleCraftingSettings.RequiredItems.Single();
+        required.Reference = 1;
+        required.MaximumAmount = 0;
+
+        await new ItemCraftAction().ShowCraftingPreviewAsync(player).ConfigureAwait(false);
+
+        Mock.Get(player.ViewPlugIns.GetPlugIn<IShowItemCraftingPreviewPlugIn>()!)
+            .Verify(p => p.ShowCraftingPreviewAsync(crafting, 100, Price, 1), Times.Once);
+    }
+
     private static int FindSeedOfOneSuccessInTwoRolls()
     {
         for (var seed = 0; ; seed++)
