@@ -333,6 +333,19 @@ public class ItemCraftingRunCountTests
         });
     }
 
+    /// <summary>
+    /// Tests that a successful mix which creates no result, like a refinery which rolled no stone, is reported as a failure.
+    /// </summary>
+    [Test]
+    public async ValueTask SuccessWithoutResultIsReportedAsFailureAsync()
+    {
+        var (player, crafting, _) = await PrepareAsync(maximumRunCount: 1, ingredientCount: 1).ConfigureAwait(false);
+
+        var (result, _) = await new NoResultCraftingHandler(crafting.SimpleCraftingSettings!).DoMixAsync(player, 0).ConfigureAwait(false);
+
+        Assert.That(result, Is.EqualTo(CraftingResult.Failed));
+    }
+
     private static async ValueTask<(Player Player, ItemCrafting Crafting, ItemDefinition ResultDefinition)> PrepareStackAsync(byte maximumRunCount, byte pieces)
     {
         var (player, crafting, resultDefinition) = await PrepareAsync(maximumRunCount, ingredientCount: 1).ConfigureAwait(false);
@@ -393,5 +406,26 @@ public class ItemCraftingRunCountTests
         item.Object.Definition = definition;
         item.Object.Durability = 1;
         Assert.That(await player.TemporaryStorage!.AddItemAsync(slot, item.Object).ConfigureAwait(false), Is.True);
+    }
+
+    /// <summary>
+    /// A handler whose successful mix creates no result.
+    /// </summary>
+    private sealed class NoResultCraftingHandler : SimpleItemCraftingHandler
+    {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="NoResultCraftingHandler"/> class.
+        /// </summary>
+        /// <param name="settings">The settings.</param>
+        public NoResultCraftingHandler(SimpleCraftingSettings settings)
+            : base(settings)
+        {
+        }
+
+        /// <inheritdoc />
+        protected override ValueTask<List<Item>> CreateOrModifyResultItemsAsync(IList<CraftingRequiredItemLink> requiredItems, Player player, byte socketSlot, byte successRate)
+        {
+            return ValueTask.FromResult(new List<Item>());
+        }
     }
 }

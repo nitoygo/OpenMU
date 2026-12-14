@@ -66,7 +66,7 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
         // next to created or dropped results which it doesn't know. The restore mechanism of the temporary storage
         // returns what stays in the crafting dialog.
         player.BackupInventory = null;
-        var item = await this.DoTheMixAsync(itemsOfRuns, player, socketSlot, successRates, successfulRuns).ConfigureAwait(false);
+        var (item, hasResults) = await this.DoTheMixAsync(itemsOfRuns, player, socketSlot, successRates, successfulRuns).ConfigureAwait(false);
         if (successfulRuns.Count == 0)
         {
             player.Logger.LogInformation("Crafting failed with success chance: {successRate} %", successRate);
@@ -74,8 +74,13 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
         }
 
         player.Logger.LogInformation("Crafting succeeded in {successfulRuns} of {runCount} runs with success chance: {successRate} %", successfulRuns.Count, runCount, successRate);
+        if (!hasResults)
+        {
+            player.Logger.LogInformation("Crafting handler failed to mix the items.");
+            return (CraftingResult.Failed, null);
+        }
 
-        // Without an item, e.g. when the results were dropped because they didn't fit, the mix still succeeded.
+        // Without an item, when the results were dropped because they didn't fit, the mix still succeeded.
         player.Logger.LogInformation("Crafted item: {item}", item);
         return (CraftingResult.Success, item);
     }
@@ -316,9 +321,10 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
     /// <param name="successRates">The success rate of each run.</param>
     /// <param name="successfulRuns">The indexes of the successful runs, which create their result items.</param>
     /// <returns>
-    /// The created or modified item. If there are multiple, only the last one is returned.
+    /// The created or modified item which is in the crafting dialog; if there are multiple, only the last one.
+    /// And whether a run created or modified any item, including ones which were dropped.
     /// </returns>
-    private async ValueTask<Item?> DoTheMixAsync(IList<CraftingRequiredItemLink>[] itemsOfRuns, Player player, byte socketSlot, byte[] successRates, IList<int> successfulRuns)
+    private async ValueTask<(Item? Item, bool HasResults)> DoTheMixAsync(IList<CraftingRequiredItemLink>[] itemsOfRuns, Player player, byte socketSlot, byte[] successRates, IList<int> successfulRuns)
     {
         for (var run = 0; run < itemsOfRuns.Length; run++)
         {
@@ -331,13 +337,15 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
         }
 
         Item? lastItem = null;
+        var hasResults = false;
         foreach (var run in successfulRuns)
         {
             var resultItems = await this.CreateOrModifyResultItemsAsync(itemsOfRuns[run], player, socketSlot, successRates[run]).ConfigureAwait(false);
-            lastItem = resultItems.LastOrDefault() ?? lastItem;
+            hasResults |= resultItems.Count > 0;
+            lastItem = resultItems.LastOrDefault(item => player.TemporaryStorage!.Items.Any(stored => ReferenceEquals(stored, item))) ?? lastItem;
         }
 
-        return lastItem;
+        return (lastItem, hasResults);
     }
 
     /// <summary>

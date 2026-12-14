@@ -238,19 +238,21 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
     /// </remarks>
     /// <param name="player">The player.</param>
     /// <param name="resultItem">The result item.</param>
-    private static async ValueTask DropResultItemAsync(Player player, Item resultItem)
+    /// <returns><c>true</c>, if the item was dropped; <c>false</c>, if it's lost.</returns>
+    private static async ValueTask<bool> DropResultItemAsync(Player player, Item resultItem)
     {
         if (resultItem.Definition is { IsDroppable: true, IsBoundToCharacter: false } && player.CurrentMap is { } currentMap)
         {
             player.Logger.LogWarning("Crafted item {Item} doesn't fit into the crafting dialog, so it's dropped.", resultItem);
             var (droppedItem, wasPersisted) = player.ReleaseItemForDrop(resultItem);
             await currentMap.AddAsync(new DroppedItem(droppedItem, player.Position, currentMap, player, player.GetAsEnumerable(), wasPersisted)).ConfigureAwait(false);
-            return;
+            return true;
         }
 
         // Not saved, so that it doesn't stay on the database without a storage. Detach takes the options of the item with it.
         player.PersistenceContext.Detach(resultItem);
         player.Logger.LogError("Crafted item {Item} of player {Player} is lost: it doesn't fit into the crafting dialog and can't be dropped.", resultItem, player);
+        return false;
     }
 
     /// <summary>
@@ -348,13 +350,11 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
 
             resultItem.Durability = craftingResultItem.Durability ?? resultItem.GetMaximumDurabilityOfOnePiece();
 
-            if (await player.TemporaryStorage!.AddItemAsync(resultItem).ConfigureAwait(false))
+            // A dropped result is a result as well; the base handler shows only the ones in the dialog.
+            if (await player.TemporaryStorage!.AddItemAsync(resultItem).ConfigureAwait(false)
+                || await DropResultItemAsync(player, resultItem).ConfigureAwait(false))
             {
                 resultList.Add(resultItem);
-            }
-            else
-            {
-                await DropResultItemAsync(player, resultItem).ConfigureAwait(false);
             }
         }
 
