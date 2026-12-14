@@ -22770,7 +22770,7 @@ public readonly ref struct ItemCraftingPreviewExtendedRef
     public C1HeaderRef Header => new (this._data);
 
     /// <summary>
-    /// Gets or sets the number of the crafting which matches the items, which is also sent by the client to execute it. 0, if the items don't match any crafting.
+    /// Gets or sets the number of the crafting which matches the items, which is also sent by the client to execute it. 0, if the items don't match any crafting, or if its number is above 255 (see MixNumber).
     /// </summary>
     public byte MixType
     {
@@ -22785,6 +22785,15 @@ public readonly ref struct ItemCraftingPreviewExtendedRef
     {
         get => this._data[4];
         set => this._data[4] = value;
+    }
+
+    /// <summary>
+    /// Gets or sets the 16-bit number of the crafting which matches the items. 0, if the items don't match any crafting.
+    /// </summary>
+    public ushort MixNumber
+    {
+        get => ReadUInt16LittleEndian(this._data[6..]);
+        set => WriteUInt16LittleEndian(this._data[6..], value);
     }
 
     /// <summary>

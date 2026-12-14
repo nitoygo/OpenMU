@@ -8918,13 +8918,19 @@
           <Index>3</Index>
           <Type>Byte</Type>
           <Name>MixType</Name>
-          <Description>The number of the crafting which matches the items, which is also sent by the client to execute it. 0, if the items don't match any crafting.</Description>
+          <Description>The number of the crafting which matches the items, which is also sent by the client to execute it. 0, if the items don't match any crafting, or if its number is above 255 (see MixNumber).</Description>
         </Field>
         <Field>
           <Index>4</Index>
           <Type>Byte</Type>
           <Name>SuccessRate</Name>
           <Description>The success rate in percent, including the crafting bonus of the character.</Description>
+        </Field>
+        <Field>
+          <Index>6</Index>
+          <Type>ShortLittleEndian</Type>
+          <Name>MixNumber</Name>
+          <Description>The 16-bit number of the crafting which matches the items. 0, if the items don't match any crafting.</Description>
         </Field>
         <Field>
           <Index>8</Index>

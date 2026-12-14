@@ -4969,6 +4969,10 @@ public class PacketStructureTests
         Assert.That(4 + 1, Is.LessThanOrEqualTo(expectedLength), 
             "Field 'SuccessRate' exceeds packet boundary");
         
+        // Validate field 'MixNumber' boundary
+        Assert.That(6 + 2, Is.LessThanOrEqualTo(expectedLength), 
+            "Field 'MixNumber' exceeds packet boundary");
+        
         // Validate field 'Price' boundary
         Assert.That(8 + 4, Is.LessThanOrEqualTo(expectedLength), 
             "Field 'Price' exceeds packet boundary");
