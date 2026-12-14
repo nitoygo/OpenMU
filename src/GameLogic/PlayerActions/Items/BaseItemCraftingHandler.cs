@@ -59,19 +59,11 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
 
         await player.InvokeViewPlugInAsync<IUpdateMoneyPlugIn>(p => p.UpdateMoneyAsync()).ConfigureAwait(false);
 
-        var successfulRuns = 0;
-        for (var run = 0; run < runCount; run++)
+        var successfulRuns = Enumerable.Range(0, runCount).Where(_ => Rand.NextRandomBool(successRate)).ToList();
+        if (successfulRuns.Count > 0)
         {
-            if (Rand.NextRandomBool(successRate))
-            {
-                successfulRuns++;
-            }
-        }
-
-        if (successfulRuns > 0)
-        {
-            player.Logger.LogInformation("Crafting succeeded in {successfulRuns} of {runCount} runs with success chance: {successRate} %", successfulRuns, runCount, successRate);
-            if (await this.DoTheMixAsync(items, player, socketSlot, successRate, successfulRuns).ConfigureAwait(false) is { } item)
+            player.Logger.LogInformation("Crafting succeeded in {successfulRuns} of {runCount} runs with success chance: {successRate} %", successfulRuns.Count, runCount, successRate);
+            if (await this.DoTheMixAsync(items, player, socketSlot, successRate, successfulRuns, runCount).ConfigureAwait(false) is { } item)
             {
                 player.Logger.LogInformation("Crafted item: {item}", item);
 
@@ -246,27 +238,48 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
     }
 
     /// <summary>
+    /// Splits the required items of all runs into the ones of each run, so that a run creates its results
+    /// only from its own items. The item counts of the runs differ by one at most.
+    /// </summary>
+    /// <remarks>
+    /// shortcut: an item is never split, so a stack belongs to one run; upgrade when a multi-run handler reads stacked items of a run.
+    /// </remarks>
+    /// <param name="requiredItems">The required items of all runs.</param>
+    /// <param name="runCount">The number of runs.</param>
+    /// <returns>The required items of each run.</returns>
+    private static IList<CraftingRequiredItemLink>[] SplitIntoRuns(IList<CraftingRequiredItemLink> requiredItems, byte runCount)
+    {
+        return Enumerable.Range(0, runCount)
+            .Select(run => (IList<CraftingRequiredItemLink>)requiredItems
+                .Select(link => new CraftingRequiredItemLink(link.Items.Where((_, index) => index % runCount == run).ToList(), link.ItemRequirement))
+                .ToList())
+            .ToArray();
+    }
+
+    /// <summary>
     /// Performs the crafting with the specified items.
     /// </summary>
     /// <param name="requiredItems">The required items.</param>
     /// <param name="player">The player.</param>
     /// <param name="socketSlot">The slot of the socket.</param>
     /// <param name="successRate">The success rate of the combination.</param>
-    /// <param name="successfulRuns">The number of successful runs, which create their result items.</param>
+    /// <param name="successfulRuns">The indexes of the successful runs, which create their result items.</param>
+    /// <param name="runCount">The number of runs.</param>
     /// <returns>
     /// The created or modified item. If there are multiple, only the last one is returned.
     /// </returns>
-    private async ValueTask<Item?> DoTheMixAsync(IList<CraftingRequiredItemLink> requiredItems, Player player, byte socketSlot, byte successRate, int successfulRuns)
+    private async ValueTask<Item?> DoTheMixAsync(IList<CraftingRequiredItemLink> requiredItems, Player player, byte socketSlot, byte successRate, IList<int> successfulRuns, byte runCount)
     {
         foreach (var requiredItemLink in requiredItems)
         {
             await this.RequiredItemChangeAsync(player, requiredItemLink, true, false).ConfigureAwait(false);
         }
 
+        IList<CraftingRequiredItemLink>[] itemsOfRuns = runCount == 1 ? [requiredItems] : SplitIntoRuns(requiredItems, runCount);
         Item? lastItem = null;
-        for (var run = 0; run < successfulRuns; run++)
+        foreach (var run in successfulRuns)
         {
-            var resultItems = await this.CreateOrModifyResultItemsAsync(requiredItems, player, socketSlot, successRate).ConfigureAwait(false);
+            var resultItems = await this.CreateOrModifyResultItemsAsync(itemsOfRuns[run], player, socketSlot, successRate).ConfigureAwait(false);
             lastItem = resultItems.LastOrDefault() ?? lastItem;
         }
 

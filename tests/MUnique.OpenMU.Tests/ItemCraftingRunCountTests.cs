@@ -98,6 +98,24 @@ public class ItemCraftingRunCountTests
     }
 
     /// <summary>
+    /// Tests that each run of a crafting with <see cref="SimpleCraftingSettings.MultipleAllowed"/> creates one result
+    /// per referenced item of its own run, not per referenced item of all runs.
+    /// </summary>
+    [Test]
+    public async ValueTask MultipleAllowedRunCreatesResultsOfItsOwnItemsAsync()
+    {
+        var (player, crafting, resultDefinition) = await PrepareAsync(maximumRunCount: 2, ingredientCount: 2).ConfigureAwait(false);
+        crafting.SimpleCraftingSettings!.MultipleAllowed = true;
+        var required = crafting.SimpleCraftingSettings.RequiredItems.Single();
+        required.Reference = 1;
+        required.MaximumAmount = 0;
+
+        await new ItemCraftAction().MixItemsAsync(player, CraftingNumber, 0, 2).ConfigureAwait(false);
+
+        Assert.That(player.TemporaryStorage!.Items.Select(i => i.Definition), Is.EqualTo(Enumerable.Repeat(resultDefinition, 2)));
+    }
+
+    /// <summary>
     /// Tests that the run count check accepts a run count up to the maximum when the results fit,
     /// and refuses it otherwise.
     /// </summary>
