@@ -116,6 +116,47 @@ public class ItemCraftingRunCountTests
     }
 
     /// <summary>
+    /// Tests that a mix of more than one run is refused before anything is paid or consumed,
+    /// when the result items of all runs don't fit into the crafting dialog.
+    /// </summary>
+    [Test]
+    public async ValueTask MixRefusesRunsWhoseResultsDoNotFitAsync()
+    {
+        var (player, _, resultDefinition) = await PrepareAsync(maximumRunCount: 3, ingredientCount: 3).ConfigureAwait(false);
+        resultDefinition.Width = 4;
+        resultDefinition.Height = 4;
+
+        await new ItemCraftAction().MixItemsAsync(player, CraftingNumber, 0, 3).ConfigureAwait(false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(player.TemporaryStorage!.Items.Count(), Is.EqualTo(3));
+            Assert.That(player.Money, Is.EqualTo(InitialMoney));
+        });
+        Mock.Get(player.ViewPlugIns.GetPlugIn<IShowItemCraftingResultPlugIn>()!)
+            .Verify(p => p.ShowResultAsync(CraftingResult.TooManyItems, null), Times.Once);
+    }
+
+    /// <summary>
+    /// Tests that a result item which doesn't fit into the crafting dialog is dropped next to the player instead of being lost.
+    /// </summary>
+    [Test]
+    public async ValueTask ResultWhichDoesNotFitIsDroppedAsync()
+    {
+        var (player, _, resultDefinition) = await PrepareAsync(maximumRunCount: 1, ingredientCount: 1).ConfigureAwait(false);
+        resultDefinition.Width = 2;
+        resultDefinition.Height = 5;
+
+        await new ItemCraftAction().MixItemsAsync(player, CraftingNumber, 0).ConfigureAwait(false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(player.TemporaryStorage!.Items, Is.Empty);
+            Assert.That(player.CurrentMap!.GetDropsInRange(player.Position, 1).OfType<DroppedItem>().Select(d => d.Item.Definition), Is.EqualTo(new[] { resultDefinition }));
+        });
+    }
+
+    /// <summary>
     /// Tests that the run count check accepts a run count up to the maximum when the results fit,
     /// and refuses it otherwise.
     /// </summary>

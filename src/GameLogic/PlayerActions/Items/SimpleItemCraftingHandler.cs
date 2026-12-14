@@ -216,6 +216,27 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
         }
     }
 
+    /// <summary>
+    /// Drops a result item which doesn't fit into the crafting dialog next to the player, so that it isn't lost
+    /// after the price was paid and the required items were consumed.
+    /// </summary>
+    /// <param name="player">The player.</param>
+    /// <param name="resultItem">The result item.</param>
+    private static async ValueTask DropResultItemAsync(Player player, Item resultItem)
+    {
+        if (player.CurrentMap is { } currentMap)
+        {
+            player.Logger.LogWarning("Crafted item {Item} doesn't fit into the crafting dialog, so it's dropped.", resultItem);
+            var (droppedItem, wasPersisted) = player.ReleaseItemForDrop(resultItem);
+            await currentMap.AddAsync(new DroppedItem(droppedItem, player.Position, currentMap, player, player.GetAsEnumerable(), wasPersisted)).ConfigureAwait(false);
+            return;
+        }
+
+        // Not saved, so that it doesn't stay on the database without a storage.
+        player.PersistenceContext.Detach(resultItem);
+        player.Logger.LogWarning("Crafted item {Item} of player {Player} is lost: it doesn't fit into the crafting dialog and the player is on no map.", resultItem, player);
+    }
+
     private bool GetsSockets(Item resultItem)
     {
         return this._settings.ResultItemSocketCountTable is not null && resultItem.Definition is { MaximumSockets: > 0 };
@@ -285,8 +306,14 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
 
             resultItem.Durability = craftingResultItem.Durability ?? resultItem.GetMaximumDurabilityOfOnePiece();
 
-            await player.TemporaryStorage!.AddItemAsync(resultItem).ConfigureAwait(false);
-            resultList.Add(resultItem);
+            if (await player.TemporaryStorage!.AddItemAsync(resultItem).ConfigureAwait(false))
+            {
+                resultList.Add(resultItem);
+            }
+            else
+            {
+                await DropResultItemAsync(player, resultItem).ConfigureAwait(false);
+            }
         }
 
         return resultList;

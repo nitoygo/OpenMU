@@ -34,6 +34,13 @@ public class ItemCraftAction
             return;
         }
 
+        if (runCount > 1 && !this.ResultItemsFit(player, crafting, runCount))
+        {
+            // Like the run count check, before anything is paid or consumed.
+            await player.InvokeViewPlugInAsync<IShowItemCraftingResultPlugIn>(p => p.ShowResultAsync(CraftingResult.TooManyItems, null)).ConfigureAwait(false);
+            return;
+        }
+
         var craftingHandler = this.GetCraftingHandler(crafting);
 
         (CraftingResult, Item?) result;
@@ -77,7 +84,7 @@ public class ItemCraftAction
         var isPossible = crafting is not null
                          && runCount >= 1
                          && runCount <= GetMaximumRunCount(crafting)
-                         && ResultItemsFit(player, crafting, runCount);
+                         && this.ResultItemsFit(player, crafting, runCount);
         await player.InvokeViewPlugInAsync<IShowCraftingRunCountCheckResultPlugIn>(p => p.ShowRunCountCheckResultAsync(isPossible)).ConfigureAwait(false);
     }
 
@@ -144,6 +151,8 @@ public class ItemCraftAction
         await previewPlugIn.ShowCraftingPreviewAsync(null, 0, 0, 0).ConfigureAwait(false);
     }
 
+    private static byte GetMaximumRunCount(ItemCrafting crafting) => Math.Max((byte)1, crafting.MaximumRunCount);
+
     /// <summary>
     /// Finds the crafting of the npc with the mix type identifier which the client sent.
     /// </summary>
@@ -168,17 +177,24 @@ public class ItemCraftAction
                ?? craftings[0];
     }
 
-    private static byte GetMaximumRunCount(ItemCrafting crafting) => Math.Max((byte)1, crafting.MaximumRunCount);
-
     /// <summary>
     /// Determines whether the result items of all runs would fit into the crafting dialog, after the items in it
     /// are consumed. Only the result items of the <see cref="SimpleCraftingSettings"/> are known in advance.
     /// </summary>
-    private static bool ResultItemsFit(Player player, ItemCrafting crafting, byte runCount)
+    private bool ResultItemsFit(Player player, ItemCrafting crafting, byte runCount)
     {
         if (player.TemporaryStorage is not { } storage || crafting.SimpleCraftingSettings is not { } settings)
         {
             return player.TemporaryStorage is not null;
+        }
+
+        var resultCountPerDefinition = (int)runCount;
+        if (settings.MultipleAllowed
+            && this.GetCraftingHandler(crafting) is BaseItemCraftingHandler handler
+            && handler.GetRequiredItemsAndPrice(player, runCount).Items.FirstOrDefault(link => link.ItemRequirement.Reference > 0) is { } referencedItems)
+        {
+            // Each run creates one result per referenced item of its own run, so all runs together one per referenced item.
+            resultCountPerDefinition = referencedItems.Items.Count();
         }
 
         var definitions = settings.ResultItems
@@ -192,7 +208,7 @@ public class ItemCraftAction
             definitions = [definitions.MaxBy(d => d.Width * d.Height)!];
         }
 
-        var resultItems = Enumerable.Repeat(definitions, runCount)
+        var resultItems = Enumerable.Repeat(definitions, resultCountPerDefinition)
             .SelectMany(d => d)
             .Select(d => (Item)new TemporaryItem { Definition = d })
             .ToList();
