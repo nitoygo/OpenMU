@@ -139,6 +139,8 @@ public class ItemCraftAction
 
     private static byte GetMaximumRunCount(ItemCrafting crafting) => Math.Max((byte)1, crafting.MaximumRunCount);
 
+    private static bool Disappears(MixResult result) => result is MixResult.Disappear or MixResult.DisappearAndProtectReferencedItems;
+
     /// <summary>
     /// Finds the crafting of the npc with the mix type identifier which the client sent.
     /// </summary>
@@ -164,8 +166,8 @@ public class ItemCraftAction
     }
 
     /// <summary>
-    /// Determines whether the result items of all runs would fit into the crafting dialog, after the items in it
-    /// are consumed. Only the result items of the <see cref="SimpleCraftingSettings"/> are known in advance.
+    /// Determines whether the result items of all runs would fit into the crafting dialog next to the items which may
+    /// stay in it. Only the result items of the <see cref="SimpleCraftingSettings"/> are known in advance.
     /// </summary>
     private bool ResultItemsFit(Player player, ItemCrafting crafting, byte runCount)
     {
@@ -174,13 +176,30 @@ public class ItemCraftAction
             return player.TemporaryStorage is not null;
         }
 
+        ICollection<Item> removedItems = storage.Items.ToList();
         var resultCountPerDefinition = (int)runCount;
-        if (settings.MultipleAllowed
-            && this.GetCraftingHandler(crafting) is BaseItemCraftingHandler handler
-            && handler.GetRequiredItemsAndPrice(player, runCount).Items.FirstOrDefault(link => link.ItemRequirement.Reference > 0) is { } referencedItems)
+        if (this.GetCraftingHandler(crafting) is BaseItemCraftingHandler handler)
         {
-            // Each run creates one result per referenced piece of its own run, so all runs together one per referenced piece.
-            resultCountPerDefinition = referencedItems.PieceCount;
+            if (handler.GetRequiredItemsAndPrice(player, runCount) is not (null, var requiredItems, _, _))
+            {
+                // The handler reports what's wrong with the items.
+                return true;
+            }
+
+            // Whether a run fails isn't known yet, so only an item which disappears either way counts as removed.
+            var referencedItemsMayBeProtected = requiredItems.Any(link => link.ItemRequirement.FailResult == MixResult.DisappearAndProtectReferencedItems);
+            removedItems = new HashSet<Item>(
+                requiredItems
+                    .Where(link => Disappears(link.ItemRequirement.SuccessResult) && Disappears(link.ItemRequirement.FailResult))
+                    .Where(link => !(referencedItemsMayBeProtected && link.ItemRequirement.Reference > 0))
+                    .SelectMany(link => link.Items),
+                ReferenceEqualityComparer.Instance);
+
+            if (settings.MultipleAllowed && requiredItems.FirstOrDefault(link => link.ItemRequirement.Reference > 0) is { } referencedItems)
+            {
+                // Each run creates one result per referenced piece of its own run, so all runs together one per referenced piece.
+                resultCountPerDefinition = referencedItems.PieceCount;
+            }
         }
 
         var definitions = settings.ResultItems
@@ -198,7 +217,7 @@ public class ItemCraftAction
             .SelectMany(d => d)
             .Select(d => (Item)new TemporaryItem { Definition = d })
             .ToList();
-        return storage.CanAddItems(resultItems, storage.Items.ToList());
+        return storage.CanAddItems(resultItems, removedItems);
     }
 
     private IItemCraftingHandler GetCraftingHandler(ItemCrafting crafting)

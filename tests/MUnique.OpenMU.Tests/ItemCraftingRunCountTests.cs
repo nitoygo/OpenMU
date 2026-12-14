@@ -285,6 +285,29 @@ public class ItemCraftingRunCountTests
         Assert.That(result, Is.EqualTo(CraftingResult.Success));
     }
 
+    /// <summary>
+    /// Tests that the check of the space counts an item as consumed only when it disappears by success and failure:
+    /// items which stay on a failed run could leave no space for the results.
+    /// </summary>
+    [Test]
+    public async ValueTask MixRefusesRunsWhoseResultsDoNotFitNextToItemsWhichMayStayAsync()
+    {
+        var (player, crafting, resultDefinition) = await PrepareAsync(maximumRunCount: 2, ingredientCount: 2).ConfigureAwait(false);
+        crafting.SimpleCraftingSettings!.RequiredItems.Single().FailResult = MixResult.StaysAsIs;
+        resultDefinition.Width = 4;
+        resultDefinition.Height = 4;
+
+        await new ItemCraftAction().MixItemsAsync(player, CraftingNumber, 0, 2).ConfigureAwait(false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(player.TemporaryStorage!.Items.Count(), Is.EqualTo(2));
+            Assert.That(player.Money, Is.EqualTo(InitialMoney));
+        });
+        Mock.Get(player.ViewPlugIns.GetPlugIn<IShowItemCraftingResultPlugIn>()!)
+            .Verify(p => p.ShowResultAsync(CraftingResult.TooManyItems, null), Times.Once);
+    }
+
     private static int FindSeedOfOneSuccessInTwoRolls()
     {
         for (var seed = 0; ; seed++)
