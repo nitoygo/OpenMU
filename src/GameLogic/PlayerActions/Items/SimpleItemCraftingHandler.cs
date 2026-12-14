@@ -33,11 +33,16 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// More than one run is allowed only when a run removes its required items whether it succeeds or fails: then a failed
+    /// run leaves nothing in the dialog and creates nothing, so the results of all runs succeeding are the most which have
+    /// to fit (ItemCraftAction.ResultItemsFit). Any other crafting runs only once.
+    /// </remarks>
     protected override CraftingResult? TryGetRequiredItems(Player player, byte runCount, out IList<CraftingRequiredItemLink> items, out byte successRateByItems)
     {
         // Derived handlers may check more in TryGetRequiredItems or modify referenced items, which can't be
         // done for more than one run here.
-        if (runCount == 1 || this.GetType() != typeof(SimpleItemCraftingHandler) || this._settings.ResultItems.Any(r => r.Reference > 0))
+        if (runCount == 1 || this.GetType() != typeof(SimpleItemCraftingHandler) || this._settings.ResultItems.Any(r => r.Reference > 0) || !this.RunRemovesItsItems())
         {
             return base.TryGetRequiredItems(player, runCount, out items, out successRateByItems);
         }
@@ -260,6 +265,18 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
         var allPieces = CraftingRequiredItemLink.GetAllPieces(item);
         var pieces = link.GetPieces(item);
         return pieces == allPieces || allPieces == 0 ? price : price * pieces / allPieces;
+    }
+
+    /// <summary>
+    /// Determines whether a run removes all of its required items, whether it succeeds or fails.
+    /// </summary>
+    /// <returns><c>true</c>, if a run removes all of its required items by both outcomes.</returns>
+    private bool RunRemovesItsItems()
+    {
+        static bool Removes(MixResult result) => result is MixResult.Disappear or MixResult.DisappearAndProtectReferencedItems;
+
+        var referencedItemsMayBeProtected = this._settings.RequiredItems.Any(r => r.FailResult == MixResult.DisappearAndProtectReferencedItems);
+        return this._settings.RequiredItems.All(r => Removes(r.SuccessResult) && Removes(r.FailResult) && !(referencedItemsMayBeProtected && r.Reference > 0));
     }
 
     private bool GetsSockets(Item resultItem)

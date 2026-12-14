@@ -200,29 +200,26 @@ public class ItemCraftingRunCountTests
     }
 
     /// <summary>
-    /// Tests that a failed run applies the <see cref="ItemCraftingRequiredItem.FailResult"/> to its own items,
-    /// while a successful run of the same mix applies the <see cref="ItemCraftingRequiredItem.SuccessResult"/> to its items.
+    /// Tests that a crafting whose failed run keeps items runs only once: a request and a preview of more runs are refused.
     /// </summary>
     [Test]
-    public async ValueTask FailedRunKeepsItsItemsByTheFailResultAsync()
+    public async ValueTask CraftingWhoseFailedRunKeepsItemsRunsOnlyOnceAsync()
     {
-        var (player, crafting, resultDefinition) = await PrepareAsync(maximumRunCount: 2, ingredientCount: 2).ConfigureAwait(false);
-        crafting.SimpleCraftingSettings!.SuccessPercent = 50;
-        crafting.SimpleCraftingSettings.RequiredItems.Single().FailResult = MixResult.StaysAsIs;
-        var ingredientDefinition = player.TemporaryStorage!.Items.First().Definition;
+        var (player, crafting, _) = await PrepareAsync(maximumRunCount: 2, ingredientCount: 2).ConfigureAwait(false);
+        crafting.SimpleCraftingSettings!.RequiredItems.Single().FailResult = MixResult.StaysAsIs;
 
-        var seed = FindSeedOfOneSuccessInTwoRolls();
-        Rand.UseSeed(seed);
-        try
-        {
-            await new ItemCraftAction().MixItemsAsync(player, CraftingNumber, 0, 2).ConfigureAwait(false);
-        }
-        finally
-        {
-            Rand.UseSeed(null);
-        }
+        await new ItemCraftAction().MixItemsAsync(player, CraftingNumber, 0, 2).ConfigureAwait(false);
+        await new ItemCraftAction().ShowCraftingPreviewAsync(player).ConfigureAwait(false);
 
-        Assert.That(player.TemporaryStorage.Items.Select(i => i.Definition), Is.EquivalentTo(new[] { ingredientDefinition, resultDefinition }));
+        Assert.Multiple(() =>
+        {
+            Assert.That(player.TemporaryStorage!.Items.Count(), Is.EqualTo(2));
+            Assert.That(player.Money, Is.EqualTo(InitialMoney));
+        });
+        Mock.Get(player.ViewPlugIns.GetPlugIn<IShowItemCraftingResultPlugIn>()!)
+            .Verify(p => p.ShowResultAsync(CraftingResult.IncorrectMixItems, null), Times.Once);
+        Mock.Get(player.ViewPlugIns.GetPlugIn<IShowItemCraftingPreviewPlugIn>()!)
+            .Verify(p => p.ShowCraftingPreviewAsync(It.IsAny<ItemCrafting?>(), It.IsAny<byte>(), It.IsAny<int>(), It.Is<byte>(runCount => runCount > 0)), Times.Never);
     }
 
     /// <summary>
@@ -311,41 +308,29 @@ public class ItemCraftingRunCountTests
     }
 
     /// <summary>
-    /// Tests that the check of the space counts an item as consumed only when it disappears by success and failure:
-    /// items which stay on a failed run could leave no space for the results.
+    /// Tests that a single run counts an item as consumed when its success consumes it, because only a success creates a result.
+    /// Like the First Wings: the 2 x 4 chaos weapon in columns 2 and 3 stays on a failure, and the 5 x 3 wings take its place on a success.
     /// </summary>
     [Test]
-    public async ValueTask MixRefusesRunsWhoseResultsDoNotFitNextToItemsWhichMayStayAsync()
+    public async ValueTask SingleRunResultFitsInPlaceOfAnItemWhichStaysOnlyOnFailureAsync()
     {
-        var (player, crafting, resultDefinition) = await PrepareAsync(maximumRunCount: 2, ingredientCount: 2).ConfigureAwait(false);
-        crafting.SimpleCraftingSettings!.RequiredItems.Single().FailResult = MixResult.StaysAsIs;
-        resultDefinition.Width = 4;
-        resultDefinition.Height = 4;
+        var (player, crafting, resultDefinition) = await PrepareAsync(maximumRunCount: 1, ingredientCount: 0).ConfigureAwait(false);
+        var required = crafting.SimpleCraftingSettings!.RequiredItems.Single();
+        required.FailResult = MixResult.StaysAsIs;
+        var weaponDefinition = required.PossibleItems.Single();
+        weaponDefinition.Width = 2;
+        weaponDefinition.Height = 4;
+        await AddIngredientAsync(player, weaponDefinition, slot: 2).ConfigureAwait(false);
+        resultDefinition.Width = 5;
+        resultDefinition.Height = 3;
 
-        await new ItemCraftAction().MixItemsAsync(player, CraftingNumber, 0, 2).ConfigureAwait(false);
+        await new ItemCraftAction().MixItemsAsync(player, CraftingNumber, 0).ConfigureAwait(false);
 
         Assert.Multiple(() =>
         {
-            Assert.That(player.TemporaryStorage!.Items.Count(), Is.EqualTo(2));
-            Assert.That(player.Money, Is.EqualTo(InitialMoney));
+            Assert.That(player.TemporaryStorage!.Items.Select(i => i.Definition), Is.EqualTo(new[] { resultDefinition }));
+            Assert.That(player.Money, Is.EqualTo(InitialMoney - Price));
         });
-        Mock.Get(player.ViewPlugIns.GetPlugIn<IShowItemCraftingResultPlugIn>()!)
-            .Verify(p => p.ShowResultAsync(CraftingResult.TooManyItems, null), Times.Once);
-    }
-
-    private static int FindSeedOfOneSuccessInTwoRolls()
-    {
-        for (var seed = 0; ; seed++)
-        {
-            Rand.UseSeed(seed);
-            var first = Rand.NextRandomBool(50);
-            var second = Rand.NextRandomBool(50);
-            Rand.UseSeed(null);
-            if (first != second)
-            {
-                return seed;
-            }
-        }
     }
 
     private static async ValueTask<(Player Player, ItemCrafting Crafting, ItemDefinition ResultDefinition)> PrepareStackAsync(byte maximumRunCount, byte pieces)
@@ -393,16 +378,20 @@ public class ItemCraftingRunCountTests
 
         for (byte i = 0; i < ingredientCount; i++)
         {
-            var item = new Mock<Item>();
-            item.SetupAllProperties();
-            item.Setup(x => x.ItemOptions).Returns(new List<ItemOptionLink>());
-            item.Setup(x => x.ItemSetGroups).Returns(new List<ItemOfItemSet>());
-            item.Object.Definition = ingredientDefinition;
-            item.Object.Durability = 1;
-            item.Object.ItemSlot = i;
-            await player.TemporaryStorage!.AddItemAsync(item.Object).ConfigureAwait(false);
+            await AddIngredientAsync(player, ingredientDefinition, i).ConfigureAwait(false);
         }
 
         return (player, crafting, resultDefinition);
+    }
+
+    private static async ValueTask AddIngredientAsync(Player player, ItemDefinition definition, byte slot)
+    {
+        var item = new Mock<Item>();
+        item.SetupAllProperties();
+        item.Setup(x => x.ItemOptions).Returns(new List<ItemOptionLink>());
+        item.Setup(x => x.ItemSetGroups).Returns(new List<ItemOfItemSet>());
+        item.Object.Definition = definition;
+        item.Object.Durability = 1;
+        Assert.That(await player.TemporaryStorage!.AddItemAsync(slot, item.Object).ConfigureAwait(false), Is.True);
     }
 }

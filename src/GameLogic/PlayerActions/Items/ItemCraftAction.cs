@@ -166,8 +166,9 @@ public class ItemCraftAction
     }
 
     /// <summary>
-    /// Determines whether the result items of all runs would fit into the crafting dialog next to the items which may
-    /// stay in it. Only the result items of the <see cref="SimpleCraftingSettings"/> are known in advance.
+    /// Determines whether the result items of all runs would fit into the crafting dialog, when every run succeeds and
+    /// removes the items whose <see cref="ItemCraftingRequiredItem.SuccessResult"/> removes them.
+    /// Only the result items of the <see cref="SimpleCraftingSettings"/> are known in advance.
     /// </summary>
     private bool ResultItemsFit(Player player, ItemCrafting crafting, byte runCount)
     {
@@ -186,12 +187,12 @@ public class ItemCraftAction
                 return true;
             }
 
-            // Whether a run fails isn't known yet, so only an item which disappears either way counts as removed.
-            var referencedItemsMayBeProtected = requiredItems.Any(link => link.ItemRequirement.FailResult == MixResult.DisappearAndProtectReferencedItems);
+            // Only a successful run creates results, and it removes the items whose success result removes them.
+            // A crafting runs more than once only when a failed run removes its items as well (SimpleItemCraftingHandler),
+            // so the results of all runs succeeding are the most which have to fit.
             removedItems = new HashSet<Item>(
                 requiredItems
-                    .Where(link => Disappears(link.ItemRequirement.SuccessResult) && Disappears(link.ItemRequirement.FailResult))
-                    .Where(link => !(referencedItemsMayBeProtected && link.ItemRequirement.Reference > 0))
+                    .Where(link => Disappears(link.ItemRequirement.SuccessResult))
                     .SelectMany(link => link.Items),
                 ReferenceEqualityComparer.Instance);
 
