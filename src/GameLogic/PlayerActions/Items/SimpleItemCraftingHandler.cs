@@ -501,57 +501,7 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
             }
             else
             {
-                rate += (byte)(requiredItem.AddPercentage * (itemCount - requiredItem.MinimumAmount));
-                if (requiredItem.NpcPriceDivisor > 0)
-                {
-                    // Clamp before casting: high-value items would otherwise overflow the byte and wrap around to a low rate.
-                    var totalBuyingPrice = link.Items.Sum(item => GetShareOfPrice(link, item, this._priceCalculator.CalculateFinalBuyingPrice(item)));
-                    rate += (byte)Math.Min(byte.MaxValue, totalBuyingPrice / requiredItem.NpcPriceDivisor);
-                }
-
-                var addedRateByItems = 0;
-                var hasAddedRateByItems = false;
-                foreach (var item in link.Items)
-                {
-                    if (this._settings.SuccessPercentageAdditionForLuck != default
-                        && item.ItemOptions.Any(o => o.ItemOption?.OptionType == ItemOptionTypes.Luck))
-                    {
-                        addedRateByItems += this._settings.SuccessPercentageAdditionForLuck;
-                        hasAddedRateByItems = true;
-                    }
-
-                    if (this._settings.SuccessPercentageAdditionForExcellentItem != default
-                        && item.IsExcellent())
-                    {
-                        addedRateByItems += this._settings.SuccessPercentageAdditionForExcellentItem;
-                        hasAddedRateByItems = true;
-                    }
-
-                    if (this._settings.SuccessPercentageAdditionForAncientItem != default
-                        && item.IsAncient())
-                    {
-                        addedRateByItems += this._settings.SuccessPercentageAdditionForAncientItem;
-                        hasAddedRateByItems = true;
-                    }
-
-                    if (this._settings.SuccessPercentageAdditionForGuardianItem != default
-                        && item.IsGuardian())
-                    {
-                        addedRateByItems += this._settings.SuccessPercentageAdditionForGuardianItem;
-                        hasAddedRateByItems = true;
-                    }
-
-                    if (this._settings.SuccessPercentageAdditionForSocketItem != default && item.SocketCount > 0)
-                    {
-                        addedRateByItems += this._settings.SuccessPercentageAdditionForSocketItem;
-                        hasAddedRateByItems = true;
-                    }
-                }
-
-                if (hasAddedRateByItems)
-                {
-                    rate = (byte)(rate + addedRateByItems);
-                }
+                rate = this.AddRateOfItems(rate, link);
             }
         }
 
@@ -569,5 +519,55 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
         }
 
         return (byte)Math.Min(100, rate);
+    }
+
+    /// <summary>
+    /// Adds the rate of the items of a requirement to the <paramref name="rate"/>, when the crafting has no
+    /// <see cref="SimpleCraftingSettings.NpcPriceDivisor"/>: the added percentage per piece, the rate by their price and
+    /// the additions for luck, excellent, ancient, guardian and socket items.
+    /// </summary>
+    /// <param name="rate">The rate so far.</param>
+    /// <param name="link">The items of the requirement.</param>
+    /// <returns>The rate with the rate of the items.</returns>
+    private int AddRateOfItems(int rate, CraftingRequiredItemLink link)
+    {
+        var requiredItem = link.ItemRequirement;
+        rate += (byte)(requiredItem.AddPercentage * (link.PieceCount - requiredItem.MinimumAmount));
+        if (requiredItem.NpcPriceDivisor > 0)
+        {
+            // Clamp before casting: high-value items would otherwise overflow the byte and wrap around to a low rate.
+            var totalBuyingPrice = link.Items.Sum(item => GetShareOfPrice(link, item, this._priceCalculator.CalculateFinalBuyingPrice(item)));
+            rate += (byte)Math.Min(byte.MaxValue, totalBuyingPrice / requiredItem.NpcPriceDivisor);
+        }
+
+        if (this.GetAddedRateByItems(link.Items) is { } addedRateByItems)
+        {
+            rate = (byte)(rate + addedRateByItems);
+        }
+
+        return rate;
+    }
+
+    /// <summary>
+    /// Gets the rate which luck, excellent, ancient, guardian and socket items add by the settings.
+    /// </summary>
+    /// <param name="items">The items.</param>
+    /// <returns>The added rate; <c>null</c>, if no item adds any.</returns>
+    private int? GetAddedRateByItems(IEnumerable<Item> items)
+    {
+        // An item is only looked at for an addition which the settings define.
+        static int? Add(int? sum, int addition, Item item, Func<Item, bool> applies) => addition != default && applies(item) ? (sum ?? 0) + addition : sum;
+
+        int? added = null;
+        foreach (var item in items)
+        {
+            added = Add(added, this._settings.SuccessPercentageAdditionForLuck, item, static i => i.ItemOptions.Any(o => o.ItemOption?.OptionType == ItemOptionTypes.Luck));
+            added = Add(added, this._settings.SuccessPercentageAdditionForExcellentItem, item, static i => i.IsExcellent());
+            added = Add(added, this._settings.SuccessPercentageAdditionForAncientItem, item, static i => i.IsAncient());
+            added = Add(added, this._settings.SuccessPercentageAdditionForGuardianItem, item, static i => i.IsGuardian());
+            added = Add(added, this._settings.SuccessPercentageAdditionForSocketItem, item, static i => i.SocketCount > 0);
+        }
+
+        return added;
     }
 }

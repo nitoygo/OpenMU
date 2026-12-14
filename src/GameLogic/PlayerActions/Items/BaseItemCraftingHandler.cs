@@ -288,37 +288,50 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
         foreach (var link in requiredItems)
         {
             var total = link.PieceCount;
+            var extra = total % runCount;
             var remaining = link.Items.Select(item => (Item: item, Pieces: link.GetPieces(item))).ToList();
             var index = 0;
             for (var run = 0; run < runCount; run++)
             {
-                var share = (total / runCount) + (run < total % runCount ? 1 : 0);
-                var items = new List<Item>();
-                var pieces = new Dictionary<Item, int>(ReferenceEqualityComparer.Instance);
-
-                // An item without pieces goes along with the run that reaches it, so that it isn't left over.
-                while (index < remaining.Count && (share > 0 || remaining[index].Pieces == 0))
-                {
-                    var (item, left) = remaining[index];
-                    var taken = Math.Min(share, left);
-                    items.Add(item);
-                    pieces[item] = taken;
-                    share -= taken;
-                    if (taken == left)
-                    {
-                        index++;
-                    }
-                    else
-                    {
-                        remaining[index] = (item, left - taken);
-                    }
-                }
-
-                itemsOfRuns[run].Add(new CraftingRequiredItemLink(items, link.ItemRequirement, pieces));
+                var share = (total / runCount) + (run < extra ? 1 : 0);
+                itemsOfRuns[run].Add(TakeShare(link.ItemRequirement, remaining, ref index, share));
             }
         }
 
         return itemsOfRuns.Select(links => (IList<CraftingRequiredItemLink>)links).ToArray();
+    }
+
+    /// <summary>
+    /// Takes the <paramref name="share"/> of pieces of one run from the <paramref name="remaining"/> items, beginning at
+    /// <paramref name="index"/>. An item without pieces goes along with the run that reaches it, so that it isn't left over.
+    /// </summary>
+    /// <param name="requirement">The item requirement.</param>
+    /// <param name="remaining">The items with their remaining pieces; a partly taken item keeps its rest.</param>
+    /// <param name="index">The index of the first item which has remaining pieces; advanced over the taken items.</param>
+    /// <param name="share">The number of pieces of the run.</param>
+    /// <returns>The link of the run's items and their pieces.</returns>
+    private static CraftingRequiredItemLink TakeShare(ItemCraftingRequiredItem requirement, List<(Item Item, int Pieces)> remaining, ref int index, int share)
+    {
+        var items = new List<Item>();
+        var pieces = new Dictionary<Item, int>(ReferenceEqualityComparer.Instance);
+        while (index < remaining.Count && (share > 0 || remaining[index].Pieces == 0))
+        {
+            var (item, left) = remaining[index];
+            var taken = Math.Min(share, left);
+            items.Add(item);
+            pieces[item] = taken;
+            share -= taken;
+            if (taken == left)
+            {
+                index++;
+            }
+            else
+            {
+                remaining[index] = (item, left - taken);
+            }
+        }
+
+        return new CraftingRequiredItemLink(items, requirement, pieces);
     }
 
     /// <summary>
