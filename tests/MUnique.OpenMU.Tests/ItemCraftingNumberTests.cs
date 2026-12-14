@@ -4,6 +4,8 @@
 
 namespace MUnique.OpenMU.Tests;
 
+using System.IO.Pipelines;
+using System.Threading;
 using Moq;
 using MUnique.OpenMU.DataModel.Configuration;
 using MUnique.OpenMU.DataModel.Configuration.ItemCrafting;
@@ -74,6 +76,10 @@ public class ItemCraftingNumberTests
     {
         var (player, output) = PlayerTestHelper.CreateRemotePlayer();
 
+        // A buffer of the pipe may hold the bytes of an earlier packet, so every byte has to be written.
+        var dirtyOutput = new DirtyBufferWriter(player.Connection!.Output);
+        Mock.Get(player.Connection).SetupGet(c => c.Output).Returns(dirtyOutput);
+
         await new ShowItemCraftingPreviewExtendedPlugIn(player).ShowCraftingPreviewAsync(new ItemCrafting { Number = number }, 40, 1000, 3).ConfigureAwait(false);
 
         // Bytes 0 to 11 keep the layout which deployed servers send; the number and the run count follow behind them.
@@ -107,6 +113,42 @@ public class ItemCraftingNumberTests
     /// <summary>
     /// A crafting which succeeds without any items.
     /// </summary>
+    /// <summary>
+    /// A writer whose buffers are filled with 0xFF, like ones which held an earlier packet.
+    /// </summary>
+    private sealed class DirtyBufferWriter : PipeWriter
+    {
+        private readonly PipeWriter _inner;
+
+        public DirtyBufferWriter(PipeWriter inner)
+        {
+            this._inner = inner;
+        }
+
+        /// <inheritdoc />
+        public override Memory<byte> GetMemory(int sizeHint = 0)
+        {
+            var memory = this._inner.GetMemory(sizeHint);
+            memory.Span.Fill(0xFF);
+            return memory;
+        }
+
+        /// <inheritdoc />
+        public override Span<byte> GetSpan(int sizeHint = 0) => this.GetMemory(sizeHint).Span;
+
+        /// <inheritdoc />
+        public override void Advance(int bytes) => this._inner.Advance(bytes);
+
+        /// <inheritdoc />
+        public override void CancelPendingFlush() => this._inner.CancelPendingFlush();
+
+        /// <inheritdoc />
+        public override void Complete(Exception? exception = null) => this._inner.Complete(exception);
+
+        /// <inheritdoc />
+        public override ValueTask<FlushResult> FlushAsync(CancellationToken cancellationToken = default) => this._inner.FlushAsync(cancellationToken);
+    }
+
     private sealed class SucceedingCraftingHandler : IItemCraftingHandler
     {
         /// <inheritdoc />
