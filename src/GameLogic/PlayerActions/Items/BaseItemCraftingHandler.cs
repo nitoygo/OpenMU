@@ -164,6 +164,10 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
     /// <remarks>
     /// A handler which supports more than one run overrides this method. The rate of each run of more than one run comes
     /// from <see cref="GetSuccessRateOfRun"/>.
+    /// An override may allow more than one run only when a failed run removes its required items as well
+    /// (<see cref="RemovesItems"/> of the success and the fail result of every required item): the check of the space before
+    /// a mix (ItemCraftAction.ResultItemsFit) counts the items which a success removes and the results of all runs succeeding,
+    /// which is the most a mix can leave in the dialog only then.
     /// </remarks>
     /// <param name="player">The player.</param>
     /// <param name="runCount">The number of runs.</param>

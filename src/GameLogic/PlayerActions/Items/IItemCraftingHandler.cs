@@ -68,13 +68,13 @@ public interface IItemCraftingHandler
     }
 
     /// <summary>
-    /// Gets the success rate of each run and the price of all runs, when the items in the crafting dialog are
+    /// Gets the lowest success rate of the runs and the price of all runs, when the items in the crafting dialog are
     /// the ones of the specified number of runs, without changing anything.
     /// </summary>
     /// <param name="player">The player.</param>
     /// <param name="runCount">The number of runs.</param>
     /// <returns>
-    /// The success rate of each run including the crafting bonus of the player and the price of all runs without taxes;
+    /// The lowest success rate of the runs including the crafting bonus of the player and the price of all runs without taxes;
     /// <c>null</c>, if the items in the crafting dialog don't match this crafting with this number of runs.
     /// </returns>
     (byte SuccessRate, int Price)? GetPreview(Player player, byte runCount)

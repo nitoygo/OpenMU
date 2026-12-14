@@ -190,10 +190,12 @@ public class ItemCraftingRunCountTests
         resultDefinition.Height = 5;
         resultDefinition.IsBoundToCharacter = true;
 
-        await new SimpleItemCraftingHandler(crafting.SimpleCraftingSettings!).DoMixAsync(player, 0).ConfigureAwait(false);
+        var (result, _) = await new SimpleItemCraftingHandler(crafting.SimpleCraftingSettings!).DoMixAsync(player, 0).ConfigureAwait(false);
 
         Assert.Multiple(() =>
         {
+            Assert.That(result, Is.EqualTo(CraftingResult.Failed));
+            Assert.That(player.TemporaryStorage!.Items, Is.Empty);
             Assert.That(player.CurrentMap!.GetDropsInRange(player.Position, 1), Is.Empty);
             Assert.That(player.BackupInventory, Is.Null);
         });
