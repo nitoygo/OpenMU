@@ -275,10 +275,8 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
     /// <returns><c>true</c>, if a run removes all of its required items by both outcomes.</returns>
     private bool RunRemovesItsItems()
     {
-        static bool Removes(MixResult result) => result is MixResult.Disappear or MixResult.DisappearAndProtectReferencedItems;
-
         var referencedItemsMayBeProtected = this._settings.RequiredItems.Any(r => r.FailResult == MixResult.DisappearAndProtectReferencedItems);
-        return this._settings.RequiredItems.All(r => Removes(r.SuccessResult) && Removes(r.FailResult) && !(referencedItemsMayBeProtected && r.Reference > 0));
+        return this._settings.RequiredItems.All(r => RemovesItems(r.SuccessResult) && RemovesItems(r.FailResult) && !(referencedItemsMayBeProtected && r.Reference > 0));
     }
 
     private bool GetsSockets(Item resultItem)

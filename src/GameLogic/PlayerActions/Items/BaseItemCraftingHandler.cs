@@ -131,6 +131,13 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
     }
 
     /// <summary>
+    /// Determines whether a <see cref="MixResult"/> removes the required items.
+    /// </summary>
+    /// <param name="result">The result.</param>
+    /// <returns><c>true</c>, if the result removes the items.</returns>
+    internal static bool RemovesItems(MixResult result) => result is MixResult.Disappear or MixResult.DisappearAndProtectReferencedItems;
+
+    /// <summary>
     /// Applies the <see cref="Stats.CraftingBonusPercentage"/> of the player to the success rate of a crafting.
     /// </summary>
     /// <remarks>

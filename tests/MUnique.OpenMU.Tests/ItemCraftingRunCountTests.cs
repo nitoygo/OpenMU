@@ -334,6 +334,47 @@ public class ItemCraftingRunCountTests
     }
 
     /// <summary>
+    /// Tests that a mix with one randomly selected result is refused, when one of the possible results doesn't fit,
+    /// although a larger one does: the box has a 2 x 2 hole, which takes the 2 x 2 result, but not the 1 x 3 one.
+    /// </summary>
+    [Test]
+    public async ValueTask MixRefusesARandomResultOfWhichOneShapeDoesNotFitAsync()
+    {
+        var (player, crafting, resultDefinition) = await PrepareAsync(maximumRunCount: 1, ingredientCount: 0).ConfigureAwait(false);
+        var settings = crafting.SimpleCraftingSettings!;
+        settings.ResultItemSelect = ResultItemSelection.Any;
+        resultDefinition.Width = 2;
+        resultDefinition.Height = 2;
+        settings.ResultItems.Add(new ItemCraftingResultItem { ItemDefinition = new ItemDefinition { Width = 1, Height = 3, Durability = 1 }, Durability = 1 });
+
+        // Two items which stay fill the box except columns 6 and 7 of rows 2 and 3, where the consumed ingredient lies.
+        var wideFiller = new ItemDefinition { Width = 8, Height = 2, Durability = 1 };
+        var filler = new ItemDefinition { Width = 6, Height = 2, Durability = 1 };
+        var staying = new Mock<ItemCraftingRequiredItem>();
+        staying.SetupAllProperties();
+        staying.Setup(r => r.PossibleItems).Returns(new List<ItemDefinition> { wideFiller, filler });
+        staying.Setup(r => r.RequiredItemOptions).Returns(new List<ItemOptionType>());
+        staying.Object.MinimumAmount = 2;
+        staying.Object.MaximumAmount = 2;
+        staying.Object.SuccessResult = MixResult.StaysAsIs;
+        staying.Object.FailResult = MixResult.StaysAsIs;
+        settings.RequiredItems.Add(staying.Object);
+        await AddIngredientAsync(player, wideFiller, slot: 0).ConfigureAwait(false);
+        await AddIngredientAsync(player, filler, slot: 16).ConfigureAwait(false);
+        await AddIngredientAsync(player, settings.RequiredItems.First().PossibleItems.Single(), slot: 22).ConfigureAwait(false);
+
+        await new ItemCraftAction().MixItemsAsync(player, CraftingNumber, 0).ConfigureAwait(false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(player.TemporaryStorage!.Items.Count(), Is.EqualTo(3));
+            Assert.That(player.Money, Is.EqualTo(InitialMoney));
+        });
+        Mock.Get(player.ViewPlugIns.GetPlugIn<IShowItemCraftingResultPlugIn>()!)
+            .Verify(p => p.ShowResultAsync(CraftingResult.TooManyItems, null), Times.Once);
+    }
+
+    /// <summary>
     /// Tests that a successful mix which creates no result, like a refinery which rolled no stone, is reported as a failure.
     /// </summary>
     [Test]

@@ -139,7 +139,13 @@ public class ItemCraftAction
 
     private static byte GetMaximumRunCount(ItemCrafting crafting) => Math.Max((byte)1, crafting.MaximumRunCount);
 
-    private static bool Disappears(MixResult result) => result is MixResult.Disappear or MixResult.DisappearAndProtectReferencedItems;
+    private static List<Item> CreateResultItems(IList<ItemDefinition> definitions, int countPerDefinition)
+    {
+        return Enumerable.Repeat(definitions, countPerDefinition)
+            .SelectMany(d => d)
+            .Select(d => (Item)new TemporaryItem { Definition = d })
+            .ToList();
+    }
 
     /// <summary>
     /// Finds the crafting of the npc with the mix type identifier which the client sent.
@@ -192,7 +198,7 @@ public class ItemCraftAction
             // so the results of all runs succeeding are the most which have to fit.
             removedItems = new HashSet<Item>(
                 requiredItems
-                    .Where(link => Disappears(link.ItemRequirement.SuccessResult))
+                    .Where(link => BaseItemCraftingHandler.RemovesItems(link.ItemRequirement.SuccessResult))
                     .SelectMany(link => link.Items),
                 ReferenceEqualityComparer.Instance);
 
@@ -210,15 +216,12 @@ public class ItemCraftAction
             .ToList();
         if (settings.ResultItemSelect != ResultItemSelection.All && definitions.Count > 1)
         {
-            // One of them is selected randomly, so the largest one has to fit.
-            definitions = [definitions.MaxBy(d => d.Width * d.Height)!];
+            // One of them is selected randomly, so each of them has to fit; the largest area isn't the worst shape.
+            // shortcut: each candidate is checked alone, not a random mix of candidates over more results; check the mixes when such a crafting has more than one result.
+            return definitions.All(definition => storage.CanAddItems(CreateResultItems([definition], resultCountPerDefinition), removedItems));
         }
 
-        var resultItems = Enumerable.Repeat(definitions, resultCountPerDefinition)
-            .SelectMany(d => d)
-            .Select(d => (Item)new TemporaryItem { Definition = d })
-            .ToList();
-        return storage.CanAddItems(resultItems, removedItems);
+        return storage.CanAddItems(CreateResultItems(definitions, resultCountPerDefinition), removedItems);
     }
 
     private IItemCraftingHandler GetCraftingHandler(ItemCrafting crafting)
