@@ -229,22 +229,50 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
     }
 
     /// <summary>
-    /// Splits the required items of all runs into the ones of each run, so that a run creates its results
-    /// only from its own items. The item counts of the runs differ by one at most.
+    /// Splits the required items of all runs into the ones of each run, so that a run changes and creates its results
+    /// only from its own items. The pieces of each requirement are split: run r gets total / n of them, plus one if
+    /// r &lt; total % n, so a stack may be shared by consecutive runs.
     /// </summary>
-    /// <remarks>
-    /// shortcut: an item is never split, so a stack belongs to one run; upgrade when a multi-run handler reads stacked items of a run.
-    /// </remarks>
     /// <param name="requiredItems">The required items of all runs.</param>
     /// <param name="runCount">The number of runs.</param>
     /// <returns>The required items of each run.</returns>
     private static IList<CraftingRequiredItemLink>[] SplitIntoRuns(IList<CraftingRequiredItemLink> requiredItems, byte runCount)
     {
-        return Enumerable.Range(0, runCount)
-            .Select(run => (IList<CraftingRequiredItemLink>)requiredItems
-                .Select(link => new CraftingRequiredItemLink(link.Items.Where((_, index) => index % runCount == run).ToList(), link.ItemRequirement))
-                .ToList())
-            .ToArray();
+        var itemsOfRuns = Enumerable.Range(0, runCount).Select(_ => new List<CraftingRequiredItemLink>(requiredItems.Count)).ToArray();
+        foreach (var link in requiredItems)
+        {
+            var total = link.PieceCount;
+            var remaining = link.Items.Select(item => (Item: item, Pieces: link.GetPieces(item))).ToList();
+            var index = 0;
+            for (var run = 0; run < runCount; run++)
+            {
+                var share = (total / runCount) + (run < total % runCount ? 1 : 0);
+                var items = new List<Item>();
+                var pieces = new Dictionary<Item, int>(ReferenceEqualityComparer.Instance);
+
+                // An item without pieces goes along with the run that reaches it, so that it isn't left over.
+                while (index < remaining.Count && (share > 0 || remaining[index].Pieces == 0))
+                {
+                    var (item, left) = remaining[index];
+                    var taken = Math.Min(share, left);
+                    items.Add(item);
+                    pieces[item] = taken;
+                    share -= taken;
+                    if (taken == left)
+                    {
+                        index++;
+                    }
+                    else
+                    {
+                        remaining[index] = (item, left - taken);
+                    }
+                }
+
+                itemsOfRuns[run].Add(new CraftingRequiredItemLink(items, link.ItemRequirement, pieces));
+            }
+        }
+
+        return itemsOfRuns.Select(links => (IList<CraftingRequiredItemLink>)links).ToArray();
     }
 
     /// <summary>
@@ -308,6 +336,15 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
                 var point = player.GameContext.PlugInManager.GetPlugInPoint<IItemDestroyedPlugIn>();
                 foreach (var item in itemLink.Items)
                 {
+                    var pieces = itemLink.GetPieces(item);
+                    if (pieces < CraftingRequiredItemLink.GetAllPieces(item))
+                    {
+                        // The other pieces of the stack belong to another run.
+                        player.Logger.LogDebug("{0} pieces of item {1} are getting destroyed.", pieces, item);
+                        item.Durability -= pieces;
+                        continue;
+                    }
+
                     player.Logger.LogDebug("Item {0} is getting destroyed.", item);
                     await player.TemporaryStorage!.RemoveItemAsync(item).ConfigureAwait(false);
                     await player.PersistenceContext.DeleteAsync(item).ConfigureAwait(false);

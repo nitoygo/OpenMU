@@ -228,6 +228,32 @@ public class ItemCraftingRunCountTests
     }
 
     /// <summary>
+    /// Tests that the pieces of one stack of referenced items are split over the runs, so that each run creates one result per piece.
+    /// </summary>
+    [Test]
+    public async ValueTask StackIsSplitOverTheRunsAsync()
+    {
+        var (player, _, resultDefinition) = await PrepareStackAsync(maximumRunCount: 2, pieces: 2).ConfigureAwait(false);
+
+        await new ItemCraftAction().MixItemsAsync(player, CraftingNumber, 0, 2).ConfigureAwait(false);
+
+        Assert.That(player.TemporaryStorage!.Items.Select(i => i.Definition), Is.EqualTo(Enumerable.Repeat(resultDefinition, 2)));
+    }
+
+    /// <summary>
+    /// Tests that a single run with a stack of referenced items creates one result per piece.
+    /// </summary>
+    [Test]
+    public async ValueTask SingleRunCreatesOneResultPerPieceOfAStackAsync()
+    {
+        var (player, _, resultDefinition) = await PrepareStackAsync(maximumRunCount: 1, pieces: 3).ConfigureAwait(false);
+
+        await new ItemCraftAction().MixItemsAsync(player, CraftingNumber, 0).ConfigureAwait(false);
+
+        Assert.That(player.TemporaryStorage!.Items.Select(i => i.Definition), Is.EqualTo(Enumerable.Repeat(resultDefinition, 3)));
+    }
+
+    /// <summary>
     /// Tests that the run count check accepts a run count up to the maximum when the results fit,
     /// and refuses it otherwise.
     /// </summary>
@@ -278,6 +304,19 @@ public class ItemCraftingRunCountTests
                 return seed;
             }
         }
+    }
+
+    private static async ValueTask<(Player Player, ItemCrafting Crafting, ItemDefinition ResultDefinition)> PrepareStackAsync(byte maximumRunCount, byte pieces)
+    {
+        var (player, crafting, resultDefinition) = await PrepareAsync(maximumRunCount, ingredientCount: 1).ConfigureAwait(false);
+        crafting.SimpleCraftingSettings!.MultipleAllowed = true;
+        var required = crafting.SimpleCraftingSettings.RequiredItems.Single();
+        required.Reference = 1;
+        required.MaximumAmount = 0;
+        var stack = player.TemporaryStorage!.Items.Single();
+        stack.Definition!.Durability = pieces;
+        stack.Durability = pieces;
+        return (player, crafting, resultDefinition);
     }
 
     private static async ValueTask<(Player Player, ItemCrafting Crafting, ItemDefinition ResultDefinition)> PrepareAsync(byte maximumRunCount, int ingredientCount)

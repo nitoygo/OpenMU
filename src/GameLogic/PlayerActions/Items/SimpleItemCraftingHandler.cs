@@ -282,7 +282,7 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
     private async ValueTask<List<Item>> CreateResultItemsAsync(Player player, IList<CraftingRequiredItemLink> referencedItems, ItemCraftingResultItem craftingResultItem, byte successRate)
     {
         int resultItemCount = this._settings.MultipleAllowed
-            ? referencedItems.FirstOrDefault(r => r.ItemRequirement.Reference > 0)?.Items.Count() ?? 1
+            ? referencedItems.FirstOrDefault(r => r.ItemRequirement.Reference > 0)?.PieceCount ?? 1
             : 1;
 
         var resultList = new List<Item>(resultItemCount);

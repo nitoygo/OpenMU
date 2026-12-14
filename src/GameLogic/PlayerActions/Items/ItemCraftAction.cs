@@ -194,8 +194,8 @@ public class ItemCraftAction
             && this.GetCraftingHandler(crafting) is BaseItemCraftingHandler handler
             && handler.GetRequiredItemsAndPrice(player, runCount).Items.FirstOrDefault(link => link.ItemRequirement.Reference > 0) is { } referencedItems)
         {
-            // Each run creates one result per referenced item of its own run, so all runs together one per referenced item.
-            resultCountPerDefinition = referencedItems.Items.Count();
+            // Each run creates one result per referenced piece of its own run, so all runs together one per referenced piece.
+            resultCountPerDefinition = referencedItems.PieceCount;
         }
 
         var definitions = settings.ResultItems
